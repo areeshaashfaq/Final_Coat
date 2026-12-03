@@ -8681,6 +8681,8 @@ MonoBehaviour:
   minSize: 8
   maxSize: 9
   sizePerUnitApart: 0.35
+  useLeftLimit: 0
+  leftLimit: 0
 --- !u!81 &1163415806
 AudioListener:
   m_ObjectHideFlags: 0
@@ -14197,6 +14199,7 @@ GameObject:
   - component: {fileID: 1859209241}
   - component: {fileID: 1859209240}
   - component: {fileID: 1859209239}
+  - component: {fileID: 1859209242}
   m_Layer: 0
   m_Name: Game Manager
   m_TagString: Untagged
@@ -14258,6 +14261,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1859209242
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1859209238}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fe02fe35b09e6e4a80c8d511be1f4de, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LevelAnalytics
 --- !u!1 &1868226957
 GameObject:
   m_ObjectHideFlags: 0
