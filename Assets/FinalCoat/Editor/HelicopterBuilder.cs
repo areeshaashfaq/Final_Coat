@@ -57,6 +57,7 @@ namespace FinalCoat.EditorTools{
             heli.tailRotor = tail;
             heli.bodyRenderer = bodySr;
             heli.patrolHeight = patrolHeight;
+            heli.stateLabel = GameUIBuilder.WorldLabel(go.transform, "State Label", "", new Vector3(0f, 0.9f, 0f), 26);
             return heli;
         }
 

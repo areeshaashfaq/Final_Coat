@@ -327,7 +327,8 @@ namespace FinalCoat.EditorTools{
             Undo.RegisterCreatedObjectUndo(root, "Level 2 Art");
             root.transform.SetParent(level, false);
             root.transform.position = new Vector3(89.5f, 5.5f, 0f);
-            root.AddComponent<HintLabel>();
+            var hint = root.AddComponent<HintLabel>();
+            hint.label = GameUIBuilder.WorldLabel(root.transform, "Hint Label", hint.text, Vector3.zero, 40);
         }
 
         static void AddPaintBucket(){

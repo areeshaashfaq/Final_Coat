@@ -22,6 +22,7 @@ namespace FinalCoat{
         public bool IsPaused { get; private set; }
         public bool IsLevelComplete { get; private set; }
         public bool InMenu { get; set; }
+        public ScreenFade dropFade;
         public bool InputLocked => IsPaused || IsLevelComplete || InMenu;
         public bool IsSolo => strand == null || strand.IsSnapped;
         public int StageCount => stageThresholds.Length;
@@ -43,7 +44,7 @@ namespace FinalCoat{
             if (GameSettings.DropInNextScene){
                 GameSettings.DropInNextScene = false;
                 DropToys(9f);
-                gameObject.AddComponent<ScreenFade>();
+                if (dropFade != null) dropFade.Play();
             }
         }
 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FinalCoat{
     public class PrototypeHUD : MonoBehaviour{
@@ -6,130 +7,105 @@ namespace FinalCoat{
         public float noticeDuration = 3f;
         public string completeTitle = "LEVEL COMPLETE";
         public string completeMessage = "";
-        string notice;
+        public string joinedText = "Joined by the paint strand";
+        public string snappedText = "STRAND SNAPPED: everyone is solo (bigger rewards, bigger losses)";
+        public Color joinedColour = new Color(0f, 0f, 0f, 0.55f);
+        public Color snappedColour = new Color(0.75f, 0.25f, 0.3f, 0.85f);
+        [Header("Canvas")]
+        public GameObject root;
+        public Text[] scoreTitles;
+        public Text[] stageTexts;
+        public RectTransform[] paintFills;
+        public Image[] paintFillImages;
+        public RectTransform[] snapCharges;
+        public Image strandBanner;
+        public Text strandText;
+        public GameObject noticeBox;
+        public Text noticeText;
+        public GameObject controlsBox;
+        public GameObject overlay;
+        public Text overlayTitle;
+        public Text overlayBody;
         float noticeUntil;
-        bool strandSnapped;
-        Texture2D pixel;
-        GUIStyle title, body, centered, banner;
+        int[] lastScore = { -1, -1, -1, -1 };
+        int[] lastStage = { -1, -1, -1, -1 };
+        int overlayState = -1;
+        void Awake(){
+            if (PlayerPrefs.HasKey(SettingsMenu.HelpKey)) showControls = PlayerPrefs.GetInt(SettingsMenu.HelpKey) == 1;
+        }
+
         void OnEnable(){
             GameEvents.Notice += OnNotice;
             GameEvents.StrandChanged += OnStrandChanged;
+            if (root != null) root.SetActive(true);
         }
 
         void OnDisable(){
             GameEvents.Notice -= OnNotice;
             GameEvents.StrandChanged -= OnStrandChanged;
-        }
-
-        void OnDestroy(){
-            if (pixel != null) Destroy(pixel);
+            if (root != null) root.SetActive(false);
         }
 
         void OnNotice(string message){
-            notice = message;
+            if (noticeText != null) noticeText.text = message;
             noticeUntil = Time.unscaledTime + noticeDuration;
         }
 
-        void OnStrandChanged(bool snapped) => strandSnapped = snapped;
+        void OnStrandChanged(bool snapped){
+            if (strandText != null) strandText.text = snapped ? snappedText : joinedText;
+            if (strandBanner != null) strandBanner.color = snapped ? snappedColour : joinedColour;
+        }
+
         void Update(){
             if (ToyInput.HelpPressed) showControls = !showControls;
-        }
-
-        void EnsureStyles(){
-            if (pixel == null){
-                pixel = new Texture2D(1, 1);
-                pixel.SetPixel(0, 0, Color.white);
-                pixel.Apply();
-            }
-            if (title != null) return;
-            title = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold };
-            title.normal.textColor = Color.white;
-            body = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
-            body.normal.textColor = Color.white;
-            centered = new GUIStyle(body) { alignment = TextAnchor.MiddleCenter, fontSize = 15, fontStyle = FontStyle.Bold };
-            banner = new GUIStyle(centered) { fontSize = 30 };
-        }
-
-        void Fill(Rect r, Color c){
-            var old = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, pixel);
-            GUI.color = old;
-        }
-
-        void OnGUI(){
+            if (controlsBox != null && controlsBox.activeSelf != showControls) controlsBox.SetActive(showControls);
+            bool noticeOn = Time.unscaledTime < noticeUntil;
+            if (noticeBox != null && noticeBox.activeSelf != noticeOn) noticeBox.SetActive(noticeOn);
             var gm = GameManager.Instance;
             if (gm == null || gm.toys == null) return;
-            EnsureStyles();
-            for (int i = 0; i < gm.toys.Length; i++)
-                DrawScorePanel(gm, i);
-            string strandText = strandSnapped
-                ? "STRAND SNAPPED: everyone is solo (bigger rewards, bigger losses)"
-                : "Joined by the paint strand";
-            var strandRect = new Rect(Screen.width * 0.5f - 230f, 16f, 460f, 30f);
-            Fill(strandRect, strandSnapped ? new Color(0.75f, 0.25f, 0.3f, 0.85f) : new Color(0f, 0f, 0f, 0.55f));
-            GUI.Label(strandRect, strandText, centered);
-            if (!string.IsNullOrEmpty(notice) && Time.unscaledTime < noticeUntil){
-                var r = new Rect(Screen.width * 0.5f - 260f, 56f, 520f, 30f);
-                Fill(r, new Color(0f, 0f, 0f, 0.6f));
-                GUI.Label(r, notice, centered);
-            }
-            if (showControls) DrawControls();
-            if (gm.IsPaused) DrawOverlay("PAUSED", "Esc / Start  resume     R / Y  restart");
-            if (gm.IsLevelComplete) DrawLevelComplete(gm);
+            for (int i = 0; i < gm.toys.Length && i < scoreTitles.Length; i++) UpdatePanel(gm, i);
+            UpdateOverlay(gm);
         }
 
-        void DrawScorePanel(GameManager gm, int i){
+        void UpdatePanel(GameManager gm, int i){
             var toy = gm.toys[i];
-            float w = 250f, h = 74f;
-            float x = i == 0 ? 16f : Screen.width - w - 16f;
-            var panel = new Rect(x, 16f, w, h);
-            Fill(panel, new Color(0f, 0f, 0f, 0.55f));
+            if (toy == null) return;
             int score = gm.GetScore(i);
             int stage = gm.GetStage(i);
-            GUI.Label(new Rect(x + 10f, 20f, w - 20f, 22f), $"Player {i + 1}: {score} paint", title);
             var thresholds = gm.stageThresholds;
-            float progress = 1f;
-            if (stage < thresholds.Length - 1){
-                float from = thresholds[stage], to = thresholds[stage + 1];
-                progress = Mathf.InverseLerp(from, to, score);
+            if (score != lastScore[i] || stage != lastStage[i]){
+                lastScore[i] = score;
+                lastStage[i] = stage;
+                scoreTitles[i].text = $"Player {i + 1}: {score} paint";
+                stageTexts[i].text = $"Paint stage {stage + 1} of {thresholds.Length}";
+                float progress = 1f;
+                if (stage < thresholds.Length - 1) progress = Mathf.InverseLerp(thresholds[stage], thresholds[stage + 1], score);
+                paintFills[i].anchorMax = new Vector2(progress, 1f);
             }
-            var bar = new Rect(x + 10f, 46f, w - 20f, 12f);
-            Fill(bar, new Color(1f, 1f, 1f, 0.2f));
-            Fill(new Rect(bar.x, bar.y, bar.width * progress, bar.height), toy.paintColor);
-            GUI.Label(new Rect(x + 10f, 60f, w - 20f, 20f), $"Paint stage {stage + 1} of {thresholds.Length}", body);
-            if (toy.SnapCharge > 0.05f){
-                var charge = new Rect(x + 10f, 16f + h + 4f, (w - 20f) * toy.SnapCharge, 6f);
-                Fill(charge, Color.white);
+            paintFillImages[i].color = toy.paintColor;
+            float charge = toy.SnapCharge > 0.05f ? toy.SnapCharge : 0f;
+            snapCharges[i].anchorMax = new Vector2(charge, 1f);
+        }
+
+        void UpdateOverlay(GameManager gm){
+            int state = gm.IsPaused ? 1 : gm.IsLevelComplete ? 2 : 0;
+            if (state == overlayState) return;
+            overlayState = state;
+            if (overlay != null) overlay.SetActive(state != 0);
+            if (state == 1){
+                overlayTitle.text = "PAUSED";
+                overlayBody.text = "Esc / Start  resume     R / Y  restart";
+            }
+            else if (state == 2){
+                overlayTitle.text = completeTitle;
+                overlayBody.text = string.IsNullOrEmpty(completeMessage) ? Result(gm) + "\nPress R to play again" : completeMessage;
             }
         }
 
-        void DrawControls(){
-            string text =
-                "P1: A / D move,  W jump,  S hold on,  Left Shift strand   (or controller 1)\n" +
-                "P2: Arrows move,  Up jump,  Down hold on,  Right Shift strand   (or controller 2)\n" +
-                "Controller: stick move, A jump, B hold on, X strand.   Esc / Start pause,  F1 hide help";
-            var r = new Rect(16f, Screen.height - 76f, Screen.width - 32f, 62f);
-            Fill(r, new Color(0f, 0f, 0f, 0.5f));
-            GUI.Label(new Rect(r.x + 10f, r.y + 6f, r.width - 20f, r.height - 12f), text, body);
-        }
-
-        void DrawOverlay(string heading, string sub){
-            Fill(new Rect(0f, 0f, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.5f));
-            GUI.Label(new Rect(0f, Screen.height * 0.5f - 50f, Screen.width, 50f), heading, banner);
-            GUI.Label(new Rect(0f, Screen.height * 0.5f + 5f, Screen.width, 30f), sub, centered);
-        }
-
-        void DrawLevelComplete(GameManager gm){
-            if (!string.IsNullOrEmpty(completeMessage)){
-                DrawOverlay(completeTitle, completeMessage);
-                return;
-            }
+        string Result(GameManager gm){
             int leader = gm.LeaderIndex();
-            string result = leader < 0
-                ? "It's a tie! Nobody gets the final coat... yet"
-                : $"Player {leader + 1} is the most painted toy with {gm.GetScore(leader)} paint!";
-            DrawOverlay(completeTitle, result + "\nPress R to play again");
+            if (leader < 0) return "It's a tie! Nobody gets the final coat... yet";
+            return $"Player {leader + 1} is the most painted toy with {gm.GetScore(leader)} paint!";
         }
     }
 }

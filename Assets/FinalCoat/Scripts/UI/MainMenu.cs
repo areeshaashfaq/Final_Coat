@@ -19,8 +19,10 @@ namespace FinalCoat{
         public GameObject homePanel;
         public GameObject pickPanel;
         public GameObject creditsPanel;
+        public GameObject settingsPanel;
         [Header("Home")]
         public Button playButton;
+        public Button settingsButton;
         public Button creditsButton;
         public Button quitButton;
         [Header("Pick your toy")]
@@ -32,6 +34,9 @@ namespace FinalCoat{
         public Button startButton;
         public Button skipButton;
         public Button pickBackButton;
+        [Header("Settings")]
+        public Button settingsBackButton;
+        public Selectable settingsFirst;
         [Header("Credits")]
         public Button creditsBackButton;
         GameObject currentPanel;
@@ -41,6 +46,7 @@ namespace FinalCoat{
             Time.timeScale = 1f;
             EnsureUIActions();
             playButton.onClick.AddListener(() => Show(pickPanel, startButton));
+            if (settingsButton != null) settingsButton.onClick.AddListener(() => Show(settingsPanel, settingsFirst));
             creditsButton.onClick.AddListener(() => Show(creditsPanel, creditsBackButton));
             quitButton.onClick.AddListener(Quit);
             for (int i = 0; i < GameSettings.PlayerCount; i++){
@@ -52,6 +58,7 @@ namespace FinalCoat{
             skipButton.onClick.AddListener(() => StartCoroutine(JumpDown(true)));
             pickBackButton.onClick.AddListener(ShowHome);
             creditsBackButton.onClick.AddListener(ShowHome);
+            if (settingsBackButton != null) settingsBackButton.onClick.AddListener(ShowHome);
         }
 
         void EnsureUIActions(){
@@ -89,9 +96,10 @@ namespace FinalCoat{
             homePanel.SetActive(panel == homePanel);
             pickPanel.SetActive(panel == pickPanel);
             creditsPanel.SetActive(panel == creditsPanel);
+            if (settingsPanel != null) settingsPanel.SetActive(panel == settingsPanel);
             currentPanel = panel;
             currentFirst = first;
-            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
+            if (EventSystem.current != null && first != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
         }
 
         void ChangeColour(int player, int step){

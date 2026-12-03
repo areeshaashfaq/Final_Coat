@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FinalCoat{
     [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D))]
@@ -26,6 +27,7 @@ namespace FinalCoat{
         public Color woundDownColor = new Color(0.7f, 0.7f, 0.7f);
         [Header("Debug")]
         public bool showStateLabel = true;
+        public Text stateLabel;
         public Rigidbody2D Body { get; private set; }
         public Vector2 Home { get; private set; }
         public ToyController Target { get; set; }
@@ -45,7 +47,6 @@ namespace FinalCoat{
         float keyTurn;
         readonly List<RaycastHit2D> rayHits = new List<RaycastHit2D>(4);
         ContactFilter2D solidOnly;
-        GUIStyle labelStyle;
         void Awake(){
             Body = GetComponent<Rigidbody2D>();
             box = GetComponent<BoxCollider2D>();
@@ -169,26 +170,12 @@ namespace FinalCoat{
             }
         }
 
-        void OnGUI(){
-            if (!showStateLabel || Current == null) return;
-            var cam = Camera.main;
-            if (cam == null) return;
-            Vector3 screen = cam.WorldToScreenPoint(transform.position + Vector3.up * 0.9f);
-            if (screen.z < 0f) return;
-            if (labelStyle == null){
-                labelStyle = new GUIStyle(GUI.skin.label){
-                    alignment = TextAnchor.MiddleCenter,
-                    fontStyle = FontStyle.Bold,
-                    fontSize = 13
-                };
-                labelStyle.normal.textColor = Color.white;
-            }
-            Vector2 size = labelStyle.CalcSize(new GUIContent(Current.Name));
-            var box = new Rect(screen.x - size.x * 0.5f - 8f, Screen.height - screen.y - 12f, size.x + 16f, 24f);
-            GUI.color = new Color(0f, 0f, 0f, 0.7f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            GUI.Label(box, Current.Name, labelStyle);
+        void LateUpdate(){
+            if (stateLabel == null) return;
+            bool show = showStateLabel && Current != null;
+            var box = stateLabel.transform.parent.gameObject;
+            if (box.activeSelf != show) box.SetActive(show);
+            if (show && stateLabel.text != Current.Name) stateLabel.text = Current.Name;
         }
 
         void OnDrawGizmosSelected(){

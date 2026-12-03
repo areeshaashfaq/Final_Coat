@@ -68,6 +68,7 @@ namespace FinalCoat.EditorTools{
             gm.startPoint = start;
             managers.AddComponent<PrototypeHUD>();
             MakeCamera();
+            GameUIBuilder.Apply();
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = managers;

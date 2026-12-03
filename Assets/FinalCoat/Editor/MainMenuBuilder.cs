@@ -13,9 +13,9 @@ using UnityEngine.InputSystem.UI;
 namespace FinalCoat.EditorTools{
     public static class MainMenuBuilder{
         const string ScenePath = "Assets/FinalCoat/Scenes/MainMenu.unity";
-        const string LogoPath = "Assets/FinalCoat/Art/UI/logo.png";
-        static readonly Rect BucketArea = Rect.MinMaxRect(0.267f, 0.04f, 0.521f, 0.446f);
-        static readonly Rect BrushArea = Rect.MinMaxRect(0.775f, 0.038f, 0.988f, 0.701f);
+        const string LogoPath = "Assets/FinalCoat/Art/UI/logo_stroke.png";
+        static readonly Rect BucketArea = Rect.MinMaxRect(0.24f, 0.19f, 0.79f, 0.47f);
+        static readonly Rect BrushArea = Rect.MinMaxRect(0f, 0.56f, 0.22f, 1f);
         static readonly Color Background = new Color(0.95f, 0.91f, 0.84f);
         static readonly Color Ink = new Color(0.03f, 0.09f, 0.2f);
         static readonly Color ButtonNormal = new Color(0.03f, 0.09f, 0.2f);
@@ -99,6 +99,7 @@ namespace FinalCoat.EditorTools{
             menu.creditsPanel = credits.gameObject;
             pick.gameObject.SetActive(false);
             credits.gameObject.SetActive(false);
+            GameUIBuilder.Apply();
             EditorSceneManager.SaveScene(scene, ScenePath);
             PutFirstInBuild(ScenePath);
             Selection.activeGameObject = menuGo;
@@ -112,8 +113,8 @@ namespace FinalCoat.EditorTools{
             img.preserveAspect = true;
             img.raycastTarget = true;
             var le = rt.gameObject.AddComponent<LayoutElement>();
-            le.preferredWidth = 600f;
-            le.preferredHeight = 600f * logo.rect.height / logo.rect.width;
+            le.preferredWidth = 820f;
+            le.preferredHeight = 820f * logo.rect.height / logo.rect.width;
             var jiggle = rt.gameObject.AddComponent<LogoJiggle>();
             MakeSplashSpot(rt, "Bucket Splash", BucketArea, jiggle);
             MakeSplashSpot(rt, "Brush Splash", BrushArea, jiggle);

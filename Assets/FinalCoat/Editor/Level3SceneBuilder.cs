@@ -344,7 +344,6 @@ namespace FinalCoat.EditorTools{
             label.transform.localPosition = new Vector3(0f, 1f, 0f);
             var hint = label.AddComponent<HintLabel>();
             hint.text = "CLOG BLOCK";
-            hint.fontSize = 13;
             return block;
         }
 

@@ -1,16 +1,17 @@
 using System.Linq;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FinalCoat{
     public class TutorialGuide : MonoBehaviour{
-        public int fontSize = 15;
         public float fadeSpeed = 4f;
-        public float bottomMargin = 24f;
+        public CanvasGroup group;
+        public Text label;
         TutorialSign[] signs;
         int current = -1;
         int showing = -1;
         float alpha;
-        GUIStyle style;
+        int labelled = -1;
         void Start(){
             signs = FindObjectsByType<TutorialSign>(FindObjectsSortMode.None).OrderBy(s => s.transform.position.x).ToArray();
         }
@@ -33,30 +34,11 @@ namespace FinalCoat{
                 if (alpha <= 0f && !hidden) showing = current;
             }
             else alpha = Mathf.MoveTowards(alpha, 1f, Time.unscaledDeltaTime * fadeSpeed);
-        }
-
-        void OnGUI(){
-            if (alpha <= 0.01f || showing < 0 || signs == null) return;
-            if (style == null){
-                style = new GUIStyle(GUI.skin.label){
-                    alignment = TextAnchor.MiddleCenter,
-                    fontSize = fontSize,
-                    wordWrap = true,
-                    richText = true
-                };
-                style.normal.textColor = Color.white;
+            if (group != null) group.alpha = alpha;
+            if (label != null && showing >= 0 && showing != labelled){
+                labelled = showing;
+                label.text = signs[showing].text;
             }
-            string text = signs[showing].text;
-            float width = Mathf.Min(620f, Screen.width - 40f);
-            float height = style.CalcHeight(new GUIContent(text), width - 32f) + 18f;
-            var box = new Rect((Screen.width - width) * 0.5f, Screen.height - bottomMargin - height, width, height);
-            GUI.color = new Color(0.03f, 0.08f, 0.2f, 0.82f * alpha);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 0.8f, 0.1f, alpha);
-            GUI.DrawTexture(new Rect(box.x, box.y, 4f, box.height), Texture2D.whiteTexture);
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            GUI.Label(new Rect(box.x + 16f, box.y, box.width - 32f, box.height), text, style);
-            GUI.color = Color.white;
         }
     }
 }

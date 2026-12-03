@@ -6,7 +6,8 @@ namespace FinalCoat{
     public class PaintSplash : MonoBehaviour, IPointerClickHandler{
         public Sprite dropSprite;
         public LogoJiggle jiggle;
-        public Color[] paintColours = { new Color(0.35f, 0f, 0f), new Color(0.5f, 0.04f, 0.04f), new Color(0.24f, 0f, 0f), new Color(0.62f, 0.1f, 0.08f) };
+        public LogoPaint logo;
+        public Color[] paintColours = { new Color(1f, 0.3f, 0.55f), new Color(1f, 0.8f, 0.1f), new Color(0.15f, 0.8f, 0.75f), new Color(0.55f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.15f), new Color(0.35f, 0.85f, 0.3f), new Color(0.25f, 0.55f, 1f) };
         public int drops = 16;
         public Vector2 speedRange = new Vector2(350f, 850f);
         public Vector2 sizeRange = new Vector2(12f, 34f);
@@ -14,6 +15,7 @@ namespace FinalCoat{
         public float life = 0.9f;
         public void OnPointerClick(PointerEventData eventData){
             if (jiggle != null) jiggle.Boing();
+            if (logo != null) logo.Dab();
             Splash(eventData.position);
         }
 

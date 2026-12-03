@@ -1,36 +1,35 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace FinalCoat{
     public class NextLevelLoader : MonoBehaviour{
         public string nextSceneName = "Level2";
         public float delay = 4f;
         public bool dropIntoNextLevel;
+        public Text countdownText;
         float loadAt = -1f;
-        GUIStyle style;
+        int shownSecs = -1;
         void OnEnable() => GameEvents.LevelCompleted += OnLevelCompleted;
         void OnDisable() => GameEvents.LevelCompleted -= OnLevelCompleted;
         void OnLevelCompleted(){
             if (string.IsNullOrEmpty(nextSceneName)) return;
             loadAt = Time.unscaledTime + delay;
+            if (countdownText != null) countdownText.gameObject.SetActive(true);
         }
 
         void Update(){
-            if (loadAt < 0f || Time.unscaledTime < loadAt) return;
+            if (loadAt < 0f) return;
+            int secs = Mathf.CeilToInt(loadAt - Time.unscaledTime);
+            if (countdownText != null && secs != shownSecs){
+                shownSecs = secs;
+                countdownText.text = $"Next level in {secs}...";
+            }
+            if (Time.unscaledTime < loadAt) return;
             loadAt = -1f;
             Time.timeScale = 1f;
             if (dropIntoNextLevel) GameSettings.DropInNextScene = true;
             SceneManager.LoadScene(nextSceneName);
-        }
-
-        void OnGUI(){
-            if (loadAt < 0f) return;
-            if (style == null){
-                style = new GUIStyle(GUI.skin.label){ alignment = TextAnchor.MiddleCenter, fontSize = 18, fontStyle = FontStyle.Bold };
-                style.normal.textColor = Color.white;
-            }
-            int secs = Mathf.CeilToInt(loadAt - Time.unscaledTime);
-            GUI.Label(new Rect(0f, Screen.height * 0.5f + 60f, Screen.width, 30f), $"Next level in {secs}...", style);
         }
     }
 }

@@ -65,6 +65,7 @@ namespace FinalCoat.EditorTools{
             managers.AddComponent<NextLevelLoader>().nextSceneName = "Level2";
             MakeCamera();
             Level1.Apply();
+            GameUIBuilder.Apply();
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings(ScenePath);
             Selection.activeGameObject = managers;
