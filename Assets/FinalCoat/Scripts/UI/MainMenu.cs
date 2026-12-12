@@ -11,7 +11,7 @@ namespace FinalCoat{
         public GameManager gameManager;
         public PrototypeHUD hud;
         public float handOffHeight = 3f;
-        public float zoomOutTime = 1.1f;
+        public float zoomOutDuration = 1.6f;
         [Header("Screens")]
         public GameObject menuRoot;
         public CanvasGroup backdrop;
@@ -37,6 +37,7 @@ namespace FinalCoat{
         [Header("Settings")]
         public Button settingsBackButton;
         public Selectable settingsFirst;
+        public ControlsMenu controlsMenu;
         [Header("Credits")]
         public Button creditsBackButton;
         GameObject currentPanel;
@@ -70,6 +71,11 @@ namespace FinalCoat{
         }
 
         void Start(){
+            if (GameSettings.SkipMenu){
+                GameSettings.SkipMenu = false;
+                StartTutorialNow();
+                return;
+            }
             if (gameManager != null) gameManager.InMenu = true;
             if (hud != null) hud.enabled = false;
             ShowWorldToys(false);
@@ -79,6 +85,7 @@ namespace FinalCoat{
 
         void Update(){
             if (playing) return;
+            if (controlsMenu != null && (controlsMenu.IsOpen || controlsMenu.JustClosed)) return;
             if (currentPanel != homePanel && ToyInput.BackPressed) ShowHome();
             if (currentPanel == pickPanel){
                 if (ToyInput.Pressed(ControlScheme.WASD, GameKey.Left)) ChangeColour(0, -1);
@@ -91,12 +98,27 @@ namespace FinalCoat{
                 es.SetSelectedGameObject(currentFirst.gameObject);
         }
 
+        void StartTutorialNow(){
+            playing = true;
+            Refresh();
+            ShowWorldToys(true);
+            if (gameManager != null && gameManager.toys != null)
+                for (int i = 0; i < gameManager.toys.Length; i++){
+                    var paint = gameManager.toys[i] != null ? gameManager.toys[i].GetComponent<ToyPaint>() : null;
+                    if (paint != null && paint.body != null) paint.body.color = GameSettings.GetColour(i);
+                }
+            if (menuRoot != null) menuRoot.SetActive(false);
+            if (hud != null) hud.enabled = true;
+            if (gameManager != null) gameManager.InMenu = false;
+        }
+
         public void ShowHome() => Show(homePanel, playButton);
         void Show(GameObject panel, Selectable first){
             homePanel.SetActive(panel == homePanel);
             pickPanel.SetActive(panel == pickPanel);
             creditsPanel.SetActive(panel == creditsPanel);
             if (settingsPanel != null) settingsPanel.SetActive(panel == settingsPanel);
+            if (controlsMenu != null) controlsMenu.Hide();
             currentPanel = panel;
             currentFirst = first;
             if (EventSystem.current != null && first != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
@@ -196,9 +218,10 @@ namespace FinalCoat{
             ShowWorldToys(true);
             Vector3 camStart = cam.transform.position;
             time = 0f;
-            while (time < zoomOutTime){
+            while (time < zoomOutDuration){
                 time += Time.unscaledDeltaTime;
-                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(time / zoomOutTime));
+                float u = Mathf.Clamp01(time / zoomOutDuration);
+                float k = u * u * u * (u * (u * 6f - 15f) + 10f);
                 if (backdrop != null) backdrop.alpha = 1f - Mathf.Clamp01(time / 0.25f);
                 Vector2 center = Vector2.zero;
                 foreach (var toy in gameManager.toys) center += (Vector2)toy.transform.position;

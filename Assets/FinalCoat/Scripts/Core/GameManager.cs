@@ -22,8 +22,11 @@ namespace FinalCoat{
         public bool IsPaused { get; private set; }
         public bool IsLevelComplete { get; private set; }
         public bool InMenu { get; set; }
+        public bool InTransition { get; set; }
         public ScreenFade dropFade;
-        public bool InputLocked => IsPaused || IsLevelComplete || InMenu;
+        [Header("Falling in from the window")]
+        public float windowDropHeight = 14f;
+        public bool InputLocked => IsPaused || IsLevelComplete || InMenu || InTransition;
         public bool IsSolo => strand == null || strand.IsSnapped;
         public int StageCount => stageThresholds.Length;
         void Awake(){
@@ -43,7 +46,14 @@ namespace FinalCoat{
                 GameEvents.RaiseScoreChanged(i, 0);
             if (GameSettings.DropInNextScene){
                 GameSettings.DropInNextScene = false;
+                bool fromWindow = GameSettings.FromWindow;
+                GameSettings.FromWindow = false;
                 DropToys(9f);
+                if (fromWindow && dropFade != null){
+                    dropFade.colour = Color.black;
+                    dropFade.hold = 0.05f;
+                    dropFade.duration = 0.45f;
+                }
                 if (dropFade != null) dropFade.Play();
             }
         }
@@ -76,7 +86,11 @@ namespace FinalCoat{
         }
 
         void Update(){
-            if (InMenu) return;
+            if (InMenu || InTransition) return;
+            if (PauseMenu.Current != null){
+                if (ToyInput.RestartPressed && IsLevelComplete) Restart();
+                return;
+            }
             if (ToyInput.PausePressed && !IsLevelComplete) SetPaused(!IsPaused);
             if (ToyInput.RestartPressed && (IsPaused || IsLevelComplete)) Restart();
         }

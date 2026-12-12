@@ -7,9 +7,9 @@ namespace FinalCoat{
     [RequireComponent(typeof(Collider2D))]
     public class WindowFall : MonoBehaviour{
         public string nextSceneName = "Level3";
-        public string titleText = "Level 3";
-        public float fadeTime = 1f;
-        public float holdTime = 1f;
+        public float fallTime = 0.35f;
+        public float cutTime = 0.2f;
+        public float blackTime = 0.1f;
         public Image fadeImage;
         public Text titleLabel;
         readonly HashSet<ToyController> inside = new HashSet<ToyController>();
@@ -31,26 +31,36 @@ namespace FinalCoat{
                 var gm = GameManager.Instance;
                 int needed = gm != null ? gm.toys.Length : 2;
                 if (inside.Count < needed) return;
-                startTime = Time.unscaledTime;
-                foreach (var zone in FindObjectsByType<KillZone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                    zone.gameObject.SetActive(false);
-                if (fadeImage != null){
-                    fadeImage.color = new Color(0f, 0f, 0f, 0f);
-                    fadeImage.gameObject.SetActive(true);
-                }
-                if (titleLabel != null) titleLabel.text = titleText;
+                StartFall(gm);
                 return;
             }
-            float alpha = Mathf.Clamp01((Time.unscaledTime - startTime) / fadeTime);
+            float t = Time.unscaledTime - startTime;
+            float alpha = Mathf.Clamp01((t - fallTime) / cutTime);
             if (fadeImage != null) fadeImage.color = new Color(0f, 0f, 0f, alpha);
-            if (titleLabel != null && alpha >= 1f && !titleLabel.gameObject.activeSelf) titleLabel.gameObject.SetActive(true);
-            if (loaded || Time.unscaledTime - startTime < fadeTime + holdTime) return;
+            if (loaded || t < fallTime + cutTime + blackTime) return;
             loaded = true;
             if (Application.CanStreamedLevelBeLoaded(nextSceneName)){
                 Time.timeScale = 1f;
+                GameSettings.DropInNextScene = true;
+                GameSettings.FromWindow = true;
                 SceneManager.LoadScene(nextSceneName);
             }
             else Debug.LogWarning("Final Coat: scene '" + nextSceneName + "' is not in the build yet.");
+        }
+
+        void StartFall(GameManager gm){
+            startTime = Time.unscaledTime;
+            foreach (var zone in FindObjectsByType<KillZone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                zone.gameObject.SetActive(false);
+            var follow = FindFirstObjectByType<CameraFollow>();
+            if (follow != null) follow.Hold(5f);
+            if (titleLabel != null) titleLabel.gameObject.SetActive(false);
+            if (fadeImage != null){
+                fadeImage.color = new Color(0f, 0f, 0f, 0f);
+                fadeImage.gameObject.SetActive(true);
+            }
+            if (gm == null) return;
+            gm.InTransition = true;
         }
     }
 }

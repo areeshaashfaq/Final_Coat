@@ -3,7 +3,8 @@ using UnityEngine.UI;
 
 namespace FinalCoat{
     public class PrototypeHUD : MonoBehaviour{
-        public bool showControls = true;
+        public bool showControls;
+        public float controlsOnStart;
         public float noticeDuration = 3f;
         public string completeTitle = "LEVEL COMPLETE";
         public string completeMessage = "";
@@ -18,11 +19,13 @@ namespace FinalCoat{
         public RectTransform[] paintFills;
         public Image[] paintFillImages;
         public RectTransform[] snapCharges;
+        public Image[] badges;
         public Image strandBanner;
         public Text strandText;
         public GameObject noticeBox;
         public Text noticeText;
         public GameObject controlsBox;
+        public GameObject controlsTag;
         public GameObject overlay;
         public Text overlayTitle;
         public Text overlayBody;
@@ -30,8 +33,9 @@ namespace FinalCoat{
         int[] lastScore = { -1, -1, -1, -1 };
         int[] lastStage = { -1, -1, -1, -1 };
         int overlayState = -1;
+        bool peek;
         void Awake(){
-            if (PlayerPrefs.HasKey(SettingsMenu.HelpKey)) showControls = PlayerPrefs.GetInt(SettingsMenu.HelpKey) == 1;
+            showControls = PlayerPrefs.GetInt(SettingsMenu.HelpKey, 0) == 1;
         }
 
         void OnEnable(){
@@ -57,11 +61,16 @@ namespace FinalCoat{
         }
 
         void Update(){
-            if (ToyInput.HelpPressed) showControls = !showControls;
-            if (controlsBox != null && controlsBox.activeSelf != showControls) controlsBox.SetActive(showControls);
+            var gm = GameManager.Instance;
+            bool onStart = Time.timeSinceLevelLoad < controlsOnStart;
+            if (ToyInput.HelpPressed) peek = !(peek || onStart);
+            if (ToyInput.HelpPressed && onStart) controlsOnStart = 0f;
+            bool paused = gm != null && gm.IsPaused;
+            bool show = showControls || peek || onStart || paused;
+            if (controlsBox != null && controlsBox.activeSelf != show) controlsBox.SetActive(show);
+            if (controlsTag != null && controlsTag.activeSelf == show) controlsTag.SetActive(!show);
             bool noticeOn = Time.unscaledTime < noticeUntil;
             if (noticeBox != null && noticeBox.activeSelf != noticeOn) noticeBox.SetActive(noticeOn);
-            var gm = GameManager.Instance;
             if (gm == null || gm.toys == null) return;
             for (int i = 0; i < gm.toys.Length && i < scoreTitles.Length; i++) UpdatePanel(gm, i);
             UpdateOverlay(gm);
@@ -76,13 +85,15 @@ namespace FinalCoat{
             if (score != lastScore[i] || stage != lastStage[i]){
                 lastScore[i] = score;
                 lastStage[i] = stage;
-                scoreTitles[i].text = $"Player {i + 1}: {score} paint";
-                stageTexts[i].text = $"Paint stage {stage + 1} of {thresholds.Length}";
+                scoreTitles[i].text = score.ToString();
+                stageTexts[i].text = $"Stage {stage + 1}/{thresholds.Length}";
                 float progress = 1f;
                 if (stage < thresholds.Length - 1) progress = Mathf.InverseLerp(thresholds[stage], thresholds[stage + 1], score);
-                paintFills[i].anchorMax = new Vector2(progress, 1f);
+                if (paintFillImages[i].type == Image.Type.Filled) paintFillImages[i].fillAmount = progress;
+                else paintFills[i].anchorMax = new Vector2(progress, 1f);
             }
-            paintFillImages[i].color = toy.paintColor;
+            paintFillImages[i].color = Shade(toy.paintColor, 0.82f);
+            if (badges != null && i < badges.Length && badges[i] != null) badges[i].color = Shade(toy.paintColor, 0.7f);
             float charge = toy.SnapCharge > 0.05f ? toy.SnapCharge : 0f;
             snapCharges[i].anchorMax = new Vector2(charge, 1f);
         }
@@ -93,8 +104,8 @@ namespace FinalCoat{
             overlayState = state;
             if (overlay != null) overlay.SetActive(state != 0);
             if (state == 1){
-                overlayTitle.text = "PAUSED";
-                overlayBody.text = "Esc / Start  resume     R / Y  restart";
+                overlayTitle.text = "";
+                overlayBody.text = "";
             }
             else if (state == 2){
                 overlayTitle.text = completeTitle;
@@ -102,6 +113,7 @@ namespace FinalCoat{
             }
         }
 
+        static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
         string Result(GameManager gm){
             int leader = gm.LeaderIndex();
             if (leader < 0) return "It's a tie! Nobody gets the final coat... yet";

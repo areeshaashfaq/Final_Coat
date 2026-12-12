@@ -73,7 +73,7 @@ namespace FinalCoat.EditorTools{
             gm.strand = strand;
             gm.startPoint = start;
             var hud = managers.AddComponent<PrototypeHUD>();
-            hud.completeTitle = "THE FINAL COAT!";
+            hud.completeTitle = "Final Coat";
             managers.AddComponent<TutorialGuide>();
             managers.AddComponent<LevelAnalytics>();
             var fade = managers.AddComponent<ScreenFade>();

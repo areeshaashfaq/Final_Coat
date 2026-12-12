@@ -20,6 +20,9 @@ namespace FinalCoat{
         public PrototypeHUD hud;
         public Button openButton;
         public Button closeButton;
+        public Button controlsButton;
+        public ControlsMenu controls;
+        public PauseMenu pauseMenu;
         public bool pausesGame;
         bool loading;
         public Selectable First => masterSlider;
@@ -33,16 +36,18 @@ namespace FinalCoat{
             if (helpToggle != null) helpToggle.onValueChanged.AddListener(SetHelp);
             if (openButton != null) openButton.onClick.AddListener(Open);
             if (closeButton != null) closeButton.onClick.AddListener(Close);
+            if (controlsButton != null) controlsButton.onClick.AddListener(OpenControls);
             Load();
         }
 
+        public void Refresh() => Load();
         void Load(){
             loading = true;
             if (masterSlider != null) masterSlider.value = PlayerPrefs.GetFloat(MasterKey, 1f);
             if (musicSlider != null) musicSlider.value = Music;
             if (sfxSlider != null) sfxSlider.value = Sfx;
             if (fullscreenToggle != null) fullscreenToggle.isOn = Screen.fullScreen;
-            if (helpToggle != null) helpToggle.isOn = hud == null || hud.showControls;
+            if (helpToggle != null) helpToggle.isOn = hud != null ? hud.showControls : PlayerPrefs.GetInt(HelpKey, 0) == 1;
             loading = false;
         }
 
@@ -66,20 +71,30 @@ namespace FinalCoat{
 
         public void Open(){
             Load();
+            if (panel == null) return;
             panel.SetActive(true);
             var gm = GameManager.Instance;
             if (pausesGame && gm != null && !gm.IsPaused) gm.SetPaused(true);
             if (EventSystem.current != null && First != null) EventSystem.current.SetSelectedGameObject(First.gameObject);
         }
 
+        void OpenControls(){
+            if (controls != null) controls.Open(panel, controlsButton);
+        }
+
         public void Close(){
-            panel.SetActive(false);
+            if (controls != null) controls.Hide();
+            if (pauseMenu != null){
+                pauseMenu.ShowCard();
+                return;
+            }
+            if (panel != null) panel.SetActive(false);
             var gm = GameManager.Instance;
             if (pausesGame && gm != null && gm.IsPaused) gm.SetPaused(false);
         }
 
         void Update(){
-            if (!pausesGame || !panel.activeSelf) return;
+            if (!pausesGame || panel == null || !panel.activeSelf) return;
             var gm = GameManager.Instance;
             if (gm != null && !gm.IsPaused) panel.SetActive(false);
         }

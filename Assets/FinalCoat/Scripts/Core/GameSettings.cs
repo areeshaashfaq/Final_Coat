@@ -4,6 +4,8 @@ namespace FinalCoat{
     public static class GameSettings{
         public const int PlayerCount = 2;
         public static bool DropInNextScene;
+        public static bool FromWindow;
+        public static bool SkipMenu;
         const string ColourKey = "FinalCoat.Colour.P";
         public static readonly string[] ColourNames = { "Red", "Blue", "Yellow", "Green", "Purple", "Orange", "Pink", "Teal" };
         public static readonly Color[] Colours = {

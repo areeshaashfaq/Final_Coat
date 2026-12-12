@@ -1,0 +1,5 @@
+Final Coat UI assets (found, not made by us; only cropped / recoloured)
+Font: Chewy by Sideshow, Apache License 2.0 (Google Fonts) - Fonts/Chewy-LICENSE.txt
+Splats: Kenney Splat Pack (kenney.nl), CC0
+Key and controller icons, pointer chevron: Kenney Input Prompts 1.5 (kenney.nl), CC0
+Settings gear: "Cog" by Lorc, game-icons.net, CC BY 3.0
