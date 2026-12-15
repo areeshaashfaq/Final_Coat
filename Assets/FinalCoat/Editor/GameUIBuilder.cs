@@ -45,6 +45,7 @@ namespace FinalCoat.EditorTools{
         }
 
         public static void Apply(){
+            RemoveMissingScripts();
             LoadArt();
             tutorialScene = Object.FindFirstObjectByType<MainMenu>(FindObjectsInactive.Include) != null;
             var old = GameObject.Find("Game UI");
@@ -80,6 +81,10 @@ namespace FinalCoat.EditorTools{
             EnsureEventSystem();
             EnsurePostFx();
             EnsureWallpaperFill();
+            EnsureWindowLight();
+            EnsureSceneAnimators();
+            EnsureSceneFX();
+            EnsureStrandSplash();
             foreach (var loader in Object.FindObjectsByType<NextLevelLoader>(FindObjectsSortMode.None)){
                 Undo.RecordObject(loader, "Game UI");
                 loader.countdownText = CenterText(top, "Countdown", "", 30, new Vector2(0f, -150f), false);
@@ -1067,6 +1072,400 @@ namespace FinalCoat.EditorTools{
             colours.pressedColor = new Color(0.18f, 0.04f, 0.08f);
             colours.fadeDuration = 0.08f;
             return colours;
+        }
+
+        static void EnsureWindowLight(){
+            if (SceneManager.GetActiveScene().name != "Level2") return;
+            foreach (var fall in Object.FindObjectsByType<WindowFall>(FindObjectsSortMode.None)){
+                Undo.RecordObject(fall, "Game UI");
+                fall.fallDuration = 0.75f;
+                fall.fadeDuration = 0.6f;
+                fall.blackDuration = 0.2f;
+            }
+            var window = GameObject.Find("Window 1");
+            if (window == null) return;
+            var windowRenderer = window.GetComponent<SpriteRenderer>();
+            Undo.RecordObject(window.transform, "Game UI");
+            window.transform.position = new Vector3(98.5f, 5.9f, 0f);
+            window.transform.localScale = new Vector3(7.5f, 6f, 1f);
+            var ledge = GameObject.Find("Window Ledge");
+            if (ledge != null){
+                Undo.RecordObject(ledge.transform, "Game UI");
+                ledge.transform.position = new Vector3(98.5f, 1.3f, 0f);
+                ledge.transform.localScale = new Vector3(12f, 0.4f, 1f);
+                foreach (var c in ledge.GetComponents<Collider2D>()){
+                    Undo.RecordObject(c, "Game UI");
+                    c.enabled = false;
+                }
+            }
+            var plank = GameObject.Find("Window Ledge Plank");
+            if (plank != null){
+                Undo.RecordObject(plank.transform, "Game UI");
+                plank.transform.position = new Vector3(98.5f, 1.25f, 0f);
+                plank.transform.localScale = new Vector3(12f / 7.5f, 1.15f, 1f);
+            }
+            Bounds glass = windowRenderer != null ? windowRenderer.bounds : new Bounds(window.transform.position, new Vector3(10f, 8f, 0f));
+            if (windowRenderer != null && windowRenderer.sprite != null){
+                var sprite = windowRenderer.sprite;
+                float ppu = sprite.pixelsPerUnit;
+                Vector2 pivot = sprite.pivot;
+                Vector3 lossy = window.transform.lossyScale;
+                Vector2 minPx = new Vector2(55f, 55f) + new Vector2(8f, 8f);
+                Vector2 maxPx = new Vector2(201f, 201f) - new Vector2(8f, 8f);
+                Vector3 p = window.transform.position;
+                Vector2 lo = new Vector2(p.x + (minPx.x - pivot.x) / ppu * lossy.x, p.y + (minPx.y - pivot.y) / ppu * lossy.y);
+                Vector2 hi = new Vector2(p.x + (maxPx.x - pivot.x) / ppu * lossy.x, p.y + (maxPx.y - pivot.y) / ppu * lossy.y);
+                glass = new Bounds((lo + hi) * 0.5f, hi - lo);
+            }
+            var old = GameObject.Find("Window Sunlight");
+            if (old != null) Undo.DestroyObjectImmediate(old);
+            var oldZone = GameObject.Find("Window Camera Zone");
+            if (oldZone != null) Undo.DestroyObjectImmediate(oldZone);
+            var sun = new GameObject("Window Sunlight");
+            Undo.RegisterCreatedObjectUndo(sun, "Game UI");
+            var warm = new Color(1f, 0.83f, 0.56f);
+            MakeLight(sun.transform, "Global Light", Light2D.LightType.Global, 0, Color.white, 1f);
+            const float sunAngle = 35f;
+            var dir = new Vector2(-Mathf.Cos(sunAngle * Mathf.Deg2Rad), -Mathf.Sin(sunAngle * Mathf.Deg2Rad));
+            var surface = new[]{ new Vector2(40f, 0f), new Vector2(86f, 0f), new Vector2(86f, -8f), new Vector2(160f, -8f) };
+            var cone = MakeLight(sun.transform, "Room Scatter", Light2D.LightType.Point, 1, warm, 0.08f);
+            cone.transform.position = new Vector3(glass.center.x - 2f, glass.center.y - 1f, 0f);
+            cone.pointLightOuterRadius = 11f;
+            cone.pointLightInnerRadius = 0f;
+            cone.falloffIntensity = 0.85f;
+            var glow = MakeLight(sun.transform, "Glass Glow", Light2D.LightType.Freeform, 1, new Color(1f, 0.96f, 0.86f), 0.3f);
+            glow.SetShapePath(new[]{ new Vector3(glass.min.x, glass.min.y), new Vector3(glass.max.x, glass.min.y), new Vector3(glass.max.x, glass.max.y), new Vector3(glass.min.x, glass.max.y) });
+            glow.shapeLightFalloffSize = 0.35f;
+            var rays = new List<Light2D>();
+            const float mullion = 0.2f;
+            float midX = glass.center.x;
+            float midY = glass.center.y;
+            var panes = new[]{
+                Rect.MinMaxRect(glass.min.x, midY + mullion, midX - mullion, glass.max.y),
+                Rect.MinMaxRect(midX + mullion, midY + mullion, glass.max.x, glass.max.y),
+                Rect.MinMaxRect(glass.min.x, glass.min.y, midX - mullion, midY - mullion),
+                Rect.MinMaxRect(midX + mullion, glass.min.y, glass.max.x, midY - mullion)
+            };
+            for (int i = 0; i < panes.Length; i++){
+                var shaft = MakeLight(sun.transform, "Sun Shaft " + (i + 1), Light2D.LightType.Freeform, 1, warm, 0.09f);
+                shaft.SetShapePath(PaneShaft(panes[i], dir, surface, out var hitA, out int segA, out var hitB, out int segB));
+                shaft.shapeLightFalloffSize = 0.18f;
+                if (segA == 0){
+                    float xEnd = segB == 0 ? hitB.x : surface[1].x;
+                    var pool = MakeLight(sun.transform, "Sun Patch Top " + (i + 1), Light2D.LightType.Freeform, 1, warm, 0.2f);
+                    pool.SetShapePath(new[]{ new Vector3(hitA.x, 0.08f), new Vector3(xEnd, 0.08f), new Vector3(xEnd, -0.45f), new Vector3(hitA.x, -0.45f) });
+                    pool.shapeLightFalloffSize = 0.35f;
+                }
+                if (segB == 1 || (segA <= 1 && segB >= 2)){
+                    float yTop = segA == 1 ? hitA.y : surface[1].y;
+                    float yBottom = segB == 1 ? hitB.y : surface[2].y;
+                    var side = MakeLight(sun.transform, "Sun Patch Side " + (i + 1), Light2D.LightType.Freeform, 1, warm, 0.13f);
+                    side.SetShapePath(new[]{ new Vector3(surface[1].x - 0.45f, yTop), new Vector3(surface[1].x + 0.05f, yTop), new Vector3(surface[1].x + 0.05f, yBottom), new Vector3(surface[1].x - 0.45f, yBottom) });
+                    side.shapeLightFalloffSize = 0.35f;
+                }
+            }
+            var glint = Stripe(sun.transform, "Glint", glass.size.y, 0.9f);
+            var glintThin = Stripe(sun.transform, "Glint Thin", glass.size.y, 0.35f);
+            glint.transform.position = new Vector3(glass.min.x - 1f, glass.center.y, 0f);
+            glintThin.transform.position = new Vector3(glass.min.x - 1f, glass.center.y, 0f);
+            var shine = ShineClip(glass, rays, cone);
+            var shineAnimator = sun.AddComponent<Animator>();
+            shineAnimator.runtimeAnimatorController = ShineController(shine);
+            var dust = new GameObject("Window Dust");
+            dust.transform.SetParent(sun.transform, false);
+            Vector2 mid = new Vector2(glass.min.x, glass.center.y) + dir * 6.5f;
+            dust.transform.position = new Vector3(mid.x, mid.y, 0f);
+            dust.transform.rotation = Quaternion.Euler(0f, 0f, sunAngle);
+            var ps = dust.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(7f, 11f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.22f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.99f, 0.93f, 1f), new Color(1f, 0.92f, 0.7f, 0.7f));
+            main.maxParticles = 240;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission;
+            emission.rateOverTime = 18f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(13f, 5f, 0.1f);
+            shape.randomDirectionAmount = 1f;
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.22f;
+            noise.frequency = 0.3f;
+            noise.scrollSpeed = 0.12f;
+            var fade = ps.colorOverLifetime;
+            fade.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[]{ new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[]{ new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0.6f, 0.5f), new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0f, 1f) });
+            fade.color = g;
+            var r = dust.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/FinalCoat/Resources/ParticleSprite.mat");
+            var sheet = ps.textureSheetAnimation;
+            sheet.enabled = true;
+            sheet.mode = ParticleSystemAnimationMode.Sprites;
+            sheet.AddSprite(AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"));
+            var twinkle = ps.sizeOverLifetime;
+            twinkle.enabled = true;
+            twinkle.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.3f, 1f), new Keyframe(0.55f, 0.7f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0.5f)));
+            r.sortingOrder = 50;
+            foreach (var follow in Object.FindObjectsByType<CameraFollow>(FindObjectsSortMode.None)){
+                Undo.RecordObject(follow, "Game UI");
+                follow.useZone = true;
+                follow.zoneMinX = 76f;
+                follow.zoneMaxX = 115f;
+                follow.zoneFade = 6f;
+                follow.zoneOffset = new Vector2(4.5f, 1.8f);
+                follow.zoneExtraSize = 1.6f;
+            }
+        }
+
+        static AnimationClip ShineClip(Bounds glass, List<Light2D> rays, Light2D cone){
+            const string path = "Assets/FinalCoat/Animations/WindowShine.anim";
+            AssetDatabase.DeleteAsset(path);
+            var clip = new AnimationClip{ name = "WindowShine" };
+            const float loop = 3.5f;
+            float from = glass.min.x - 1f;
+            float to = glass.max.x + 1f;
+            void Sweep(string target, float delay, float peak){
+                var x = new AnimationCurve(new Keyframe(0f, from), new Keyframe(delay, from), new Keyframe(delay + 1f, to), new Keyframe(loop, to));
+                for (int i = 0; i < x.length; i++){
+                    AnimationUtility.SetKeyLeftTangentMode(x, i, AnimationUtility.TangentMode.Linear);
+                    AnimationUtility.SetKeyRightTangentMode(x, i, AnimationUtility.TangentMode.Linear);
+                }
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(target, typeof(Transform), "m_LocalPosition.x"), x);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(target, typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Constant(0f, loop, glass.center.y));
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(target, typeof(Transform), "m_LocalPosition.z"), AnimationCurve.Constant(0f, loop, 0f));
+                var glow = new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(delay, 0f), new Keyframe(delay + 0.5f, peak), new Keyframe(delay + 1f, 0f), new Keyframe(loop, 0f));
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(target, typeof(Light2D), "m_Intensity"), glow);
+            }
+            Sweep("Glint", 0f, 0.8f);
+            Sweep("Glint Thin", 0.18f, 0.55f);
+            for (int i = 0; i < rays.Count; i++){
+                float baseValue = rays[i].intensity;
+                float phase = i * 0.7f;
+                var curve = new AnimationCurve(new Keyframe(0f, baseValue), new Keyframe(0.9f + phase * 0.3f, baseValue * 1.25f), new Keyframe(2.2f + phase * 0.2f, baseValue * 0.65f), new Keyframe(loop, baseValue));
+                for (int k = 0; k < curve.length; k++) curve.SmoothTangents(k, 0f);
+                AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(rays[i].name, typeof(Light2D), "m_Intensity"), curve);
+            }
+            var sunCurve = new AnimationCurve(new Keyframe(0f, cone.intensity), new Keyframe(1.75f, cone.intensity * 0.9f), new Keyframe(loop, cone.intensity));
+            for (int k = 0; k < sunCurve.length; k++) sunCurve.SmoothTangents(k, 0f);
+            AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(cone.name, typeof(Light2D), "m_Intensity"), sunCurve);
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            AssetDatabase.CreateAsset(clip, path);
+            return clip;
+        }
+
+        static RuntimeAnimatorController ShineController(AnimationClip clip){
+            const string path = "Assets/FinalCoat/Animations/WindowShine.controller";
+            AssetDatabase.DeleteAsset(path);
+            return UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPathWithClip(path, clip);
+        }
+
+        static void RemoveMissingScripts(){
+            var oldZone = GameObject.Find("Window Camera Zone");
+            if (oldZone != null) Undo.DestroyObjectImmediate(oldZone);
+            foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
+        }
+
+        const string ClipFolder = "Assets/FinalCoat/Animations/";
+        const string ControllerFolder = "Assets/FinalCoat/Resources/Anim/";
+        [MenuItem("Final Coat/Make Animations")]
+        public static void MakeAnimations(){
+            var toy = typeof(ToyController);
+            var idle = AnimClip("ToyIdle", true, Curve(toy, "animStretch", 0f, 0f, 1f, 0.025f, 2f, 0f));
+            var jump = AnimClip("ToyJump", false, Curve(toy, "animStretch", 0f, 0f, 0.08f, 0.28f, 0.22f, -0.05f, 0.35f, 0f));
+            var land = AnimClip("ToyLand", false, Curve(toy, "animStretch", 0f, 0f, 0.06f, -0.3f, 0.2f, 0.1f, 0.3f, -0.03f, 0.4f, 0f));
+            var hit = AnimClip("ToyHit", false, Curve(toy, "animStretch", 0f, 0f, 0.05f, -0.32f, 0.18f, 0.12f, 0.32f, -0.04f, 0.45f, 0f));
+            var toyController = AnimController("Toy", idle);
+            var sm = toyController.layers[0].stateMachine;
+            var idleState = sm.defaultState;
+            AddTriggered(toyController, sm, idleState, "Jump", jump);
+            AddTriggered(toyController, sm, idleState, "Land", land);
+            AddTriggered(toyController, sm, idleState, "Hit", hit);
+            var blob = typeof(PaintBlob);
+            var pop = AnimClip("PaintPop", false, Curve(blob, "animScale", 0f, 1f, 0.08f, 1.45f, 0.25f, 0f));
+            var paint = AnimController("Paint", AnimClip("PaintWobble", true, Curve(blob, "animBob", 0f, 0f, 0.45f, 0.09f, 0.9f, 0f, 1.35f, -0.09f, 1.8f, 0f), Curve(blob, "animTilt", 0f, -6f, 0.9f, 6f, 1.8f, -6f), Curve(blob, "animScale", 0f, 1f, 1.8f, 1f)));
+            AddTriggered(paint, paint.layers[0].stateMachine, null, "Pop", pop);
+            var pot = AnimController("Pot", AnimClip("PotSlosh", true, Curve(blob, "animBob", 0f, 0f, 0.35f, 0.04f, 0.7f, 0f, 1.05f, 0.04f, 1.4f, 0f), Curve(blob, "animTilt", 0f, -9f, 0.35f, 4f, 0.7f, 9f, 1.05f, -4f, 1.4f, -9f), Curve(blob, "animScale", 0f, 1f, 0.7f, 1.04f, 1.4f, 1f)));
+            AddTriggered(pot, pot.layers[0].stateMachine, null, "Pop", pop);
+            var heli = typeof(HelicopterToy);
+            AnimController("Rotor", AnimClip("RotorSpin", true, Line(heli, "animBlade", 1440f), Line(heli, "animTail", -900f)));
+            AnimController("Key", AnimClip("KeySpin", true, Line(typeof(WindUpToy), "animKey", 360f)));
+            AssetDatabase.DeleteAsset(ClipFolder + "ToyTumble.anim");
+            AssetDatabase.SaveAssets();
+        }
+
+        static (EditorCurveBinding, AnimationCurve) Curve(Type type, string prop, params float[] keys){
+            var curve = new AnimationCurve();
+            for (int i = 0; i < keys.Length; i += 2) curve.AddKey(new Keyframe(keys[i], keys[i + 1]));
+            for (int i = 0; i < curve.length; i++) curve.SmoothTangents(i, 0f);
+            return (EditorCurveBinding.FloatCurve("", type, prop), curve);
+        }
+
+        static (EditorCurveBinding, AnimationCurve) Line(Type type, string prop, float end){
+            var curve = new AnimationCurve(new Keyframe(0f, 0f, end, end), new Keyframe(1f, end, end, end));
+            return (EditorCurveBinding.FloatCurve("", type, prop), curve);
+        }
+
+        static AnimationClip AnimClip(string name, bool loop, params (EditorCurveBinding binding, AnimationCurve curve)[] curves){
+            string path = ClipFolder + name + ".anim";
+            AssetDatabase.DeleteAsset(path);
+            var clip = new AnimationClip{ name = name };
+            foreach (var (binding, curve) in curves) AnimationUtility.SetEditorCurve(clip, binding, curve);
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = loop;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            AssetDatabase.CreateAsset(clip, path);
+            return clip;
+        }
+
+        static UnityEditor.Animations.AnimatorController AnimController(string name, AnimationClip clip){
+            string path = ControllerFolder + name + ".controller";
+            AssetDatabase.DeleteAsset(path);
+            var controller = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath(path);
+            var sm = controller.layers[0].stateMachine;
+            var state = sm.AddState(clip.name);
+            state.motion = clip;
+            sm.defaultState = state;
+            return controller;
+        }
+
+        static void AddTriggered(UnityEditor.Animations.AnimatorController controller, UnityEditor.Animations.AnimatorStateMachine sm, UnityEditor.Animations.AnimatorState back, string trigger, AnimationClip clip){
+            controller.AddParameter(trigger, AnimatorControllerParameterType.Trigger);
+            var state = sm.AddState(trigger);
+            state.motion = clip;
+            var into = sm.AddAnyStateTransition(state);
+            into.AddCondition(UnityEditor.Animations.AnimatorConditionMode.If, 0f, trigger);
+            into.duration = 0f;
+            into.hasExitTime = false;
+            if (back == null) return;
+            var exit = state.AddTransition(back);
+            exit.hasExitTime = true;
+            exit.exitTime = 1f;
+            exit.duration = 0.05f;
+        }
+
+        static void EnsureSceneFX(){
+            if (SceneManager.GetActiveScene().name == "Level3") return;
+            var soft = AssetDatabase.LoadAssetAtPath<Material>("Assets/FinalCoat/Resources/ParticleSoft.mat");
+            foreach (var blob in Object.FindObjectsByType<PaintBlob>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                foreach (var name in new[]{ "Sparkle", "Grab Splash" }){
+                    var old = blob.transform.Find(name);
+                    if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+                }
+                Undo.RecordObject(blob, "Game UI");
+                blob.sparkle = PaintBlob.BuildSparkle(blob.transform, soft);
+                blob.grabSplash = PaintBlob.BuildGrabSplash(blob.transform, soft);
+                Undo.RegisterCreatedObjectUndo(blob.sparkle.gameObject, "Game UI");
+                Undo.RegisterCreatedObjectUndo(blob.grabSplash.gameObject, "Game UI");
+            }
+            foreach (var toy in Object.FindObjectsByType<ToyController>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                var old = toy.transform.Find("Drip Trail");
+                if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+                Undo.RegisterCreatedObjectUndo(PaintBlob.BuildDrip(toy.transform, soft).gameObject, "Game UI");
+            }
+        }
+
+        static void EnsureSceneAnimators(){
+            if (SceneManager.GetActiveScene().name == "Level3") return;
+            foreach (var toy in Object.FindObjectsByType<ToyController>(FindObjectsSortMode.None)) SceneAnimator(toy.gameObject, "Toy", false);
+            foreach (var blob in Object.FindObjectsByType<PaintBlob>(FindObjectsInactive.Include, FindObjectsSortMode.None)) SceneAnimator(blob.gameObject, blob.kind == BlobKind.SoloPot ? "Pot" : "Paint", true);
+            foreach (var heli in Object.FindObjectsByType<HelicopterToy>(FindObjectsSortMode.None)) SceneAnimator(heli.gameObject, "Rotor", true);
+            foreach (var wind in Object.FindObjectsByType<WindUpToy>(FindObjectsSortMode.None)) SceneAnimator(wind.gameObject, "Key", true);
+        }
+
+        static void SceneAnimator(GameObject go, string controller, bool randomStart){
+            var ctrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>("Assets/FinalCoat/Resources/Anim/" + controller + ".controller");
+            if (ctrl == null) return;
+            var anim = go.GetComponent<Animator>();
+            if (anim == null) anim = Undo.AddComponent<Animator>(go);
+            Undo.RecordObject(anim, "Game UI");
+            anim.runtimeAnimatorController = ctrl;
+            anim.applyRootMotion = false;
+        }
+
+        static void EnsureStrandSplash(){
+            if (SceneManager.GetActiveScene().name == "Level3") return;
+            var strand = Object.FindFirstObjectByType<PaintStrand>();
+            if (strand == null) return;
+            var old = strand.transform.Find("Strand Splash");
+            if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
+            var ps = PaintStrand.BuildSplash(strand.transform, AssetDatabase.LoadAssetAtPath<Material>("Assets/FinalCoat/Resources/ParticleSoft.mat"));
+            Undo.RegisterCreatedObjectUndo(ps.gameObject, "Game UI");
+            Undo.RecordObject(strand, "Game UI");
+            strand.splash = ps;
+        }
+
+        static Vector3[] PaneShaft(Rect pane, Vector2 dir, Vector2[] surface, out Vector2 hitA, out int segA, out Vector2 hitB, out int segB){
+            var tl = new Vector2(pane.xMin, pane.yMax);
+            var bl = new Vector2(pane.xMin, pane.yMin);
+            var br = new Vector2(pane.xMax, pane.yMin);
+            hitA = RayHit(tl, dir, surface, out segA);
+            hitB = RayHit(br, dir, surface, out segB);
+            var points = new List<Vector3>{ tl, hitA };
+            if (segA >= 0 && segB >= 0)
+                for (int i = segA + 1; i <= segB; i++) points.Add(surface[i]);
+            points.Add(hitB);
+            points.Add(br);
+            points.Add(bl);
+            return points.ToArray();
+        }
+
+        static Vector2 RayHit(Vector2 origin, Vector2 dir, Vector2[] surface, out int segment){
+            segment = -1;
+            float best = float.MaxValue;
+            for (int i = 0; i < surface.Length - 1; i++){
+                Vector2 a = surface[i];
+                Vector2 e = surface[i + 1] - a;
+                float den = dir.x * e.y - dir.y * e.x;
+                if (Mathf.Abs(den) < 1e-6f) continue;
+                Vector2 ao = a - origin;
+                float t = (ao.x * e.y - ao.y * e.x) / den;
+                float u = (ao.x * dir.y - ao.y * dir.x) / den;
+                if (t > 0f && u >= 0f && u <= 1f && t < best){
+                    best = t;
+                    segment = i;
+                }
+            }
+            return segment >= 0 ? origin + dir * best : origin + dir * 20f;
+        }
+
+        static Light2D MakeLight(Transform parent, string name, Light2D.LightType type, int style, Color colour, float intensity){
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var light = go.AddComponent<Light2D>();
+            light.lightType = type;
+            light.blendStyleIndex = style;
+            light.color = colour;
+            light.intensity = intensity;
+            AllLayers(light);
+            return light;
+        }
+
+        static Light2D Stripe(Transform parent, string name, float height, float width){
+            var light = MakeLight(parent, name, Light2D.LightType.Freeform, 1, Color.white, 0f);
+            float slant = height * 0.35f;
+            light.SetShapePath(new[]{ new Vector3(-width * 0.5f - slant, -height * 0.5f), new Vector3(width * 0.5f - slant, -height * 0.5f), new Vector3(width * 0.5f + slant, height * 0.5f), new Vector3(-width * 0.5f + slant, height * 0.5f) });
+            light.shapeLightFalloffSize = 0.3f;
+            return light;
+        }
+
+        static void AllLayers(Light2D light){
+            var so = new SerializedObject(light);
+            var prop = so.FindProperty("m_ApplyToSortingLayers");
+            if (prop == null) return;
+            var layers = SortingLayer.layers;
+            prop.arraySize = layers.Length;
+            for (int i = 0; i < layers.Length; i++) prop.GetArrayElementAtIndex(i).intValue = layers[i].id;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void EnsureWallpaperFill(){

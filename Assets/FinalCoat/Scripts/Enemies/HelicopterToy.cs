@@ -49,10 +49,14 @@ namespace FinalCoat{
         Vector2 spawnPoint;
         Vector3 bodyBaseScale = Vector3.one;
         Vector3 bladesBaseScale = Vector3.one;
+        public float animBlade;
+        public float animTail;
+        Animator animator;
         float bladeTurn;
         readonly List<RaycastHit2D> castHits = new List<RaycastHit2D>(4);
         ContactFilter2D solidOnly;
         void Awake(){
+            animator = GameSettings.Animate(gameObject, "Anim/Rotor");
             Body = GetComponent<Rigidbody2D>();
             Body.gravityScale = 0f;
             Body.freezeRotation = true;
@@ -151,11 +155,18 @@ namespace FinalCoat{
         }
 
         void Animate(){
-            if (blades != null){
-                bladeTurn += RotorSpeed * 1440f * Time.deltaTime;
-                blades.localScale = new Vector3(bladesBaseScale.x * Mathf.Cos(bladeTurn * Mathf.Deg2Rad), bladesBaseScale.y, 1f);
+            if (animator != null){
+                animator.speed = RotorSpeed;
+                if (blades != null) blades.localScale = new Vector3(bladesBaseScale.x * Mathf.Cos(animBlade * Mathf.Deg2Rad), bladesBaseScale.y, 1f);
+                if (tailRotor != null) tailRotor.localRotation = Quaternion.Euler(0f, 0f, animTail);
             }
-            if (tailRotor != null) tailRotor.Rotate(0f, 0f, -RotorSpeed * 900f * Time.deltaTime);
+            else{
+                if (blades != null){
+                    bladeTurn += RotorSpeed * 1440f * Time.deltaTime;
+                    blades.localScale = new Vector3(bladesBaseScale.x * Mathf.Cos(bladeTurn * Mathf.Deg2Rad), bladesBaseScale.y, 1f);
+                }
+                if (tailRotor != null) tailRotor.Rotate(0f, 0f, -RotorSpeed * 900f * Time.deltaTime);
+            }
             if (body != null){
                 float bob = Mathf.Sin(Time.time * 3f) * 0.06f;
                 float tilt = Mathf.Clamp(-Body.GetVelocity().x * 6f, -15f, 15f);

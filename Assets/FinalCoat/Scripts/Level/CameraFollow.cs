@@ -11,7 +11,7 @@ namespace FinalCoat{
         public bool useLeftLimit;
         public float leftLimit;
         public float fallZoomSize = 4f;
-        public float releaseTime = 1.6f;
+        public float releaseTime = 1.5f;
         public float landPause = 0.25f;
         public bool clampToWallpaper = true;
         public string wallpaperPrefix = "Wallpaper Art";
@@ -32,6 +32,19 @@ namespace FinalCoat{
             cam = GetComponent<Camera>();
             cam.orthographic = true;
             FindArea();
+        }
+
+        [Header("Roomy zone")]
+        public bool useZone;
+        public float zoneMinX;
+        public float zoneMaxX;
+        public float zoneFade = 5f;
+        public Vector2 zoneOffset;
+        public float zoneExtraSize;
+        float ZoneWeight(float x){
+            if (!useZone || x <= zoneMinX || x >= zoneMaxX) return 0f;
+            float k = Mathf.Min(Mathf.InverseLerp(zoneMinX, zoneMinX + zoneFade, x), Mathf.InverseLerp(zoneMaxX, zoneMaxX - zoneFade, x));
+            return Mathf.SmoothStep(0f, 1f, k);
         }
 
         void FindArea(){
@@ -70,6 +83,8 @@ namespace FinalCoat{
             return Mathf.Max(x, leftLimit + size * cam.aspect);
         }
 
+        public bool IsFocusing => focusFall || releaseStart >= 0f;
+        public bool IsFalling => focusFall;
         public void Hold(float seconds) => holdUntil = Time.unscaledTime + seconds;
         public void FocusFall(){
             focusFall = true;
@@ -91,7 +106,7 @@ namespace FinalCoat{
                 mid += (Vector2)toy.transform.position;
                 count++;
             }
-            if (count > 0) transform.position = Fit(new Vector3(mid.x / count, mid.y / count, transform.position.z), cam.orthographicSize);
+            if (count > 0) transform.position = new Vector3(mid.x / count, mid.y / count, transform.position.z);
         }
 
         static float Ease(float t){
@@ -115,7 +130,11 @@ namespace FinalCoat{
             }
             Vector2 center = (min + max) * 0.5f + offset;
             float spread = Mathf.Max(max.x - min.x, (max.y - min.y) * cam.aspect);
-            float targetSize = FitSize(Mathf.Clamp(minSize + spread * sizePerUnitApart, minSize, maxSize));
+            float rawSize = Mathf.Clamp(minSize + spread * sizePerUnitApart, minSize, maxSize);
+            float w = ZoneWeight(center.x);
+            center += zoneOffset * w;
+            rawSize += zoneExtraSize * w;
+            float targetSize = FitSize(rawSize);
             if (focusFall){
                 Vector2 mid = (min + max) * 0.5f;
                 bool grounded = Time.time - focusStart > 0.2f && AllGrounded(gm);
@@ -130,7 +149,7 @@ namespace FinalCoat{
                 else{
                     float size = FitSize(fallZoomSize);
                     cam.orthographicSize = size;
-                    Vector3 follow = Fit(new Vector3(mid.x, mid.y, transform.position.z), size);
+                    Vector3 follow = new Vector3(mid.x, mid.y, transform.position.z);
                     transform.position = Vector3.SmoothDamp(transform.position, follow, ref moveVelocity, 0.06f);
                     return;
                 }
@@ -140,7 +159,7 @@ namespace FinalCoat{
                 float size = Mathf.Lerp(releaseFromSize, targetSize, k);
                 cam.orthographicSize = size;
                 Vector3 goal = Fit(new Vector3(center.x, center.y, transform.position.z), size);
-                transform.position = Fit(Vector3.Lerp(releaseFromPos, goal, k), size);
+                transform.position = Vector3.Lerp(releaseFromPos, goal, k);
                 if (k >= 1f){
                     releaseStart = -1f;
                     moveVelocity = Vector3.zero;

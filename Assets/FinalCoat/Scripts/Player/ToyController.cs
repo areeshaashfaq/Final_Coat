@@ -44,10 +44,13 @@ namespace FinalCoat{
         float invulnerableUntil;
         Vector3 visualBaseScale = Vector3.one;
         float squash;
+        public float animStretch;
+        Animator animator;
         SpriteRenderer[] visualRenderers;
         readonly List<Collider2D> overlapResults = new List<Collider2D>(8);
         ContactFilter2D solidOnly;
         void Awake(){
+            animator = GameSettings.Animate(gameObject, "Anim/Toy");
             if (useSavedColour) UseSavedColour();
             Body = GetComponent<Rigidbody2D>();
             box = GetComponent<BoxCollider2D>();
@@ -135,6 +138,7 @@ namespace FinalCoat{
             if (jumpPressed && IsGrounded && !IsHolding){
                 v.y = jumpVelocity;
                 squash = 0.25f;
+                Play("Jump");
             }
             jumpPressed = false;
             Body.gravityScale = v.y < 0f ? baseGravity * fallGravityMultiplier : baseGravity;
@@ -155,7 +159,10 @@ namespace FinalCoat{
                     break;
                 }
             }
-            if (IsGrounded && !wasGrounded && Body.GetVelocity().y <= 0.1f) squash = -0.22f;
+            if (IsGrounded && !wasGrounded && Body.GetVelocity().y <= 0.1f){
+                squash = -0.22f;
+                Play("Land");
+            }
         }
 
         public void TakeHit(Vector2 fromPosition){
@@ -167,6 +174,7 @@ namespace FinalCoat{
             away.y = Mathf.Max(away.y, 0.6f);
             Body.SetVelocity(away.normalized * knockbackSpeed);
             squash = -0.3f;
+            Play("Hit");
             gm.OnToyHit(this);
         }
 
@@ -177,16 +185,20 @@ namespace FinalCoat{
             invulnerableUntil = Time.time + invulnerableTime;
         }
 
+        void Play(string trigger){
+            if (animator != null && animator.runtimeAnimatorController != null) animator.SetTrigger(trigger);
+        }
+
         void AnimateVisual(){
             if (visual == null) return;
             squash = Mathf.MoveTowards(squash, 0f, Time.deltaTime * 1.5f);
-            float s = IsHolding ? -0.15f : squash;
+            float s = IsHolding ? -0.15f : animator != null ? animStretch : squash;
             bool running = IsGrounded && Mathf.Abs(moveInput) > 0.01f;
             float wobble = running ? Mathf.Sin(Time.time * 18f) * 0.05f : Mathf.Sin(Time.time * 3f) * 0.02f;
             visual.localScale = new Vector3(visualBaseScale.x * (1f - s) * Facing, visualBaseScale.y * (1f + s + wobble), 1f);
             visual.localRotation = Quaternion.Euler(0f, 0f, IsGrounded ? 0f : -moveInput * 8f);
             if (visualRenderers != null){
-                bool show = !IsInvulnerable || Mathf.Repeat(Time.time, 0.2f) < 0.1f;
+                bool show = !IsInvulnerable || Mathf.Repeat(Time.time, 0.34f) < 0.26f;
                 foreach (var r in visualRenderers) r.enabled = show;
             }
         }

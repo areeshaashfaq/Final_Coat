@@ -45,9 +45,12 @@ namespace FinalCoat{
         Vector3 bodyBaseScale = Vector3.one;
         Vector3 keyBaseScale = Vector3.one;
         float keyTurn;
+        public float animKey;
+        Animator animator;
         readonly List<RaycastHit2D> rayHits = new List<RaycastHit2D>(4);
         ContactFilter2D solidOnly;
         void Awake(){
+            animator = GameSettings.Animate(gameObject, "Anim/Key");
             Body = GetComponent<Rigidbody2D>();
             box = GetComponent<BoxCollider2D>();
             Body.freezeRotation = true;
@@ -158,7 +161,11 @@ namespace FinalCoat{
         }
 
         void Animate(){
-            if (key != null){
+            if (key != null && animator != null){
+                animator.speed = KeySpinSpeed / 360f;
+                key.localScale = new Vector3(keyBaseScale.x * Mathf.Cos(animKey * Mathf.Deg2Rad), keyBaseScale.y, 1f);
+            }
+            else if (key != null){
                 keyTurn += KeySpinSpeed * Time.deltaTime;
                 key.localScale = new Vector3(keyBaseScale.x * Mathf.Cos(keyTurn * Mathf.Deg2Rad), keyBaseScale.y, 1f);
             }

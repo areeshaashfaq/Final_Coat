@@ -19,14 +19,22 @@ namespace FinalCoat{
         public float vignetteStrong = 0.45f;
         public float bloomThresholdStrong = 0.6f;
         public float bloomIntensityStrong = 1.1f;
+        public static float CinematicBoost;
+        static float cinematicTarget;
+        public static void SetCinematic(float value, bool instant){
+            cinematicTarget = value;
+            if (instant) CinematicBoost = value;
+        }
         Bloom bloom;
         Vignette vignette;
+        Color baseColour = Color.black;
         float amount;
         void Start(){
             var profile = GetComponent<Volume>().profile;
             if (profile != null){
                 profile.TryGet(out bloom);
                 profile.TryGet(out vignette);
+                if (vignette != null) baseColour = vignette.color.value;
             }
             if (autoRange){
                 var gm = GameManager.Instance;
@@ -39,8 +47,12 @@ namespace FinalCoat{
         }
 
         void Update(){
+            CinematicBoost = Mathf.MoveTowards(CinematicBoost, cinematicTarget, Time.unscaledDeltaTime * 1.6f);
             var gm = GameManager.Instance;
-            if (gm == null || gm.toys == null) return;
+            if (gm == null || gm.toys == null){
+                Apply();
+                return;
+            }
             float x = 0f;
             int count = 0;
             foreach (var toy in gm.toys){
@@ -48,7 +60,10 @@ namespace FinalCoat{
                 x += toy.transform.position.x;
                 count++;
             }
-            if (count == 0) return;
+            if (count == 0){
+                Apply();
+                return;
+            }
             float target = Mathf.Lerp(levelStart, levelEnd, Mathf.InverseLerp(startX, endX, x / count));
             if (target > amount) amount = Mathf.MoveTowards(amount, target, Time.deltaTime * blendSpeed);
             Apply();
@@ -57,8 +72,9 @@ namespace FinalCoat{
         void Apply(){
             if (bloom != null) bloom.active = false;
             if (vignette != null){
-                vignette.intensity.Override(Mathf.Lerp(vignetteGentle, vignetteStrong, amount));
-                vignette.smoothness.Override(Mathf.Lerp(0.45f, 0.5f, amount));
+                vignette.intensity.Override(Mathf.Lerp(vignetteGentle, vignetteStrong, amount) + Mathf.SmoothStep(0f, 1f, CinematicBoost) * 0.3f);
+                vignette.smoothness.Override(Mathf.Lerp(0.45f, 0.5f, amount) + Mathf.SmoothStep(0f, 1f, CinematicBoost) * 0.25f);
+                vignette.color.Override(Color.Lerp(baseColour, Color.black, CinematicBoost));
             }
         }
     }

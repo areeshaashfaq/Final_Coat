@@ -35,6 +35,7 @@ namespace FinalCoat{
                 return;
             }
             Instance = this;
+            if (!GameSettings.FromWindow) PostFxRamp.SetCinematic(0f, true);
             GameEvents.ClearAll();
             Time.timeScale = 1f;
             scores = new int[toys.Length];
@@ -48,14 +49,34 @@ namespace FinalCoat{
                 GameSettings.DropInNextScene = false;
                 bool fromWindow = GameSettings.FromWindow;
                 GameSettings.FromWindow = false;
-                DropToys(9f);
+                DropToys(fromWindow ? windowDropHeight : 9f);
                 if (fromWindow && dropFade != null){
                     dropFade.colour = Color.black;
-                    dropFade.hold = 0.05f;
-                    dropFade.duration = 0.45f;
+                    dropFade.hold = 0.1f;
+                    dropFade.duration = 0.9f;
                 }
                 if (dropFade != null) dropFade.Play();
+                if (fromWindow) StartCoroutine(WindowArrival());
             }
+        }
+
+        System.Collections.IEnumerator WindowArrival(){
+            InTransition = true;
+            PostFxRamp.SetCinematic(1f, true);
+            var follow = FindFirstObjectByType<CameraFollow>();
+            if (follow != null) follow.FocusFall();
+            yield return null;
+            float waited = 0f;
+            while (follow != null && follow.IsFalling && waited < 4f){
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            PostFxRamp.SetCinematic(0f, false);
+            while (follow != null && follow.IsFocusing && waited < 6f){
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            InTransition = false;
         }
 
         public void DropToys(float height){

@@ -6,6 +6,15 @@ namespace FinalCoat{
         public static bool DropInNextScene;
         public static bool FromWindow;
         public static bool SkipMenu;
+        public static Animator Animate(GameObject go, string controller){
+            var animator = go.GetComponent<Animator>();
+            if (animator != null) return animator;
+            var ctrl = Resources.Load<RuntimeAnimatorController>(controller);
+            if (ctrl == null) return null;
+            animator = go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = ctrl;
+            return animator;
+        }
         const string ColourKey = "FinalCoat.Colour.P";
         public static readonly string[] ColourNames = { "Red", "Blue", "Yellow", "Green", "Purple", "Orange", "Pink", "Teal" };
         public static readonly Color[] Colours = {

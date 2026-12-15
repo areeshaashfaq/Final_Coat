@@ -19,7 +19,7 @@ namespace FinalCoat{
             if (startTime < 0f) return;
             float t = (Time.unscaledTime - startTime - hold) / duration;
             var c = colour;
-            c.a = 1f - Mathf.Clamp01(t);
+            c.a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
             image.color = c;
             if (t < 1f) return;
             startTime = -1f;

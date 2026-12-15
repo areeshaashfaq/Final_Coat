@@ -19,6 +19,9 @@ namespace FinalCoat{
         public float thinWidth = 0.05f;
         public float sag = 0.9f;
         public int segments = 20;
+        public ParticleSystem splash;
+        public int snapCount = 80;
+        public int rejoinCount = 36;
         public bool IsSnapped { get; private set; }
         public float Stretch01 { get; private set; }
         DistanceJoint2D joint;
@@ -38,6 +41,11 @@ namespace FinalCoat{
             line.widthCurve = AnimationCurve.Constant(0f, 1f, 1f);
             line.sortingOrder = 5;
             ownedMaterial = CreateUnlitMaterial();
+            if (splash == null){
+                var child = transform.Find("Strand Splash");
+                if (child != null) splash = child.GetComponent<ParticleSystem>();
+                if (splash == null) splash = BuildSplash(transform, Resources.Load<Material>("ParticleSoft"));
+            }
             line.sharedMaterial = ownedMaterial;
             gradient = new Gradient();
             alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) };
@@ -100,6 +108,51 @@ namespace FinalCoat{
             other.Body.AddForce(dir.normalized * tugImpulse, ForceMode2D.Impulse);
         }
 
+        void Splash(int count){
+            var gm = GameManager.Instance;
+            if (splash == null || gm == null || gm.toys == null || gm.toys.Length < 2 || gm.toys[0] == null || gm.toys[1] == null) return;
+            var a = gm.toys[0];
+            var b = gm.toys[1];
+            var p = new ParticleSystem.EmitParams{ position = (a.transform.position + b.transform.position) * 0.5f, applyShapeToPosition = true };
+            p.startColor = a.paintColor;
+            splash.Emit(p, count / 2);
+            p.startColor = b.paintColor;
+            splash.Emit(p, count - count / 2);
+        }
+
+        public static ParticleSystem BuildSplash(Transform parent, Material material){
+            var go = new GameObject("Strand Splash");
+            go.transform.SetParent(parent, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.6f);
+            main.gravityModifier = 1.6f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 400;
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Circle;
+            shape.radius = 0.3f;
+            var fade = ps.colorOverLifetime;
+            fade.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[]{ new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[]{ new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = g;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.35f));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = material;
+            r.sortingOrder = 20;
+            return ps;
+        }
+
         public bool TrySnap(ToyController by){
             if (IsSnapped) return false;
             if (Time.time < noSnapUntil){
@@ -110,6 +163,7 @@ namespace FinalCoat{
             joint.enabled = false;
             line.enabled = false;
             GameEvents.RaiseStrandChanged(true);
+            Splash(snapCount);
             GameEvents.RaiseNotice($"Player {by.playerIndex + 1} snapped the strand! Everyone is solo");
             return true;
         }
@@ -125,6 +179,7 @@ namespace FinalCoat{
             line.enabled = true;
             noSnapUntil = Time.time + rejoinLockout;
             GameEvents.RaiseStrandChanged(false);
+            Splash(rejoinCount);
             GameEvents.RaiseNotice("Rejoined!");
             return true;
         }

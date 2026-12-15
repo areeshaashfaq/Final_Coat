@@ -7,9 +7,9 @@ namespace FinalCoat{
     [RequireComponent(typeof(Collider2D))]
     public class WindowFall : MonoBehaviour{
         public string nextSceneName = "Level3";
-        public float fallTime = 0.35f;
-        public float cutTime = 0.2f;
-        public float blackTime = 0.1f;
+        public float fallDuration = 0.75f;
+        public float fadeDuration = 0.6f;
+        public float blackDuration = 0.2f;
         public Image fadeImage;
         public Text titleLabel;
         readonly HashSet<ToyController> inside = new HashSet<ToyController>();
@@ -35,9 +35,9 @@ namespace FinalCoat{
                 return;
             }
             float t = Time.unscaledTime - startTime;
-            float alpha = Mathf.Clamp01((t - fallTime) / cutTime);
+            float alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - fallDuration) / fadeDuration));
             if (fadeImage != null) fadeImage.color = new Color(0f, 0f, 0f, alpha);
-            if (loaded || t < fallTime + cutTime + blackTime) return;
+            if (loaded || t < fallDuration + fadeDuration + blackDuration) return;
             loaded = true;
             if (Application.CanStreamedLevelBeLoaded(nextSceneName)){
                 Time.timeScale = 1f;
@@ -61,6 +61,7 @@ namespace FinalCoat{
             }
             if (gm == null) return;
             gm.InTransition = true;
+            PostFxRamp.SetCinematic(1f, false);
         }
     }
 }
