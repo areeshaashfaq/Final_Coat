@@ -5,21 +5,54 @@ namespace FinalCoat{
     [RequireComponent(typeof(Collider2D))]
     public class LevelExit : MonoBehaviour{
         public SpriteRenderer door;
+        public GameObject lockOverlay;
+        public bool bossLocked;
         public Color lockedColor = new Color(0.55f, 0.45f, 0.4f);
+        public Color bossLockedColor = new Color(0.55f, 0.18f, 0.2f);
         public Color openColor = new Color(0.45f, 0.8f, 0.5f);
         readonly HashSet<ToyController> inside = new HashSet<ToyController>();
         bool bonusGiven;
         float lastHintTime = -10f;
+
+        void Awake(){
+            if (lockOverlay != null) lockOverlay.SetActive(bossLocked);
+        }
+
+        public void SetBossLocked(bool locked){
+            bossLocked = locked;
+            if (lockOverlay != null) lockOverlay.SetActive(locked);
+            if (!locked) TryGiveBonus();
+        }
+
         void OnTriggerEnter2D(Collider2D other){
             var toy = other.GetComponentInParent<ToyController>();
             var gm = GameManager.Instance;
             if (toy == null || gm == null) return;
             inside.Add(toy);
-            if (!bonusGiven){
-                bonusGiven = true;
-                gm.AddPaint(toy, gm.firstToExitBonus);
-                GameEvents.RaiseNotice($"Player {toy.playerIndex + 1} reached the exit first: +{gm.firstToExitBonus} paint");
+            if (bossLocked){
+                if (Time.time - lastHintTime > 2.5f){
+                    lastHintTime = Time.time;
+                    GameEvents.RaiseNotice("The exit is locked! Defeat the Roomba boss first");
+                }
+                return;
             }
+            TryGiveBonus(toy, gm);
+        }
+
+        void TryGiveBonus(ToyController preferred = null, GameManager gm = null){
+            if (bonusGiven || bossLocked) return;
+            if (gm == null) gm = GameManager.Instance;
+            if (gm == null) return;
+            ToyController winner = preferred;
+            if (winner == null){
+                foreach (var t in inside){
+                    if (t != null) { winner = t; break; }
+                }
+            }
+            if (winner == null) return;
+            bonusGiven = true;
+            gm.AddPaint(winner, gm.firstToExitBonus);
+            GameEvents.RaiseNotice($"Player {winner.playerIndex + 1} reached the exit first: +{gm.firstToExitBonus} paint");
         }
 
         void OnTriggerExit2D(Collider2D other){
@@ -30,7 +63,8 @@ namespace FinalCoat{
         void Update(){
             var gm = GameManager.Instance;
             if (gm == null || gm.IsLevelComplete) return;
-            if (door != null) door.color = gm.IsSolo ? lockedColor : openColor;
+            if (door != null) door.color = bossLocked ? bossLockedColor : (gm.IsSolo ? lockedColor : openColor);
+            if (bossLocked) return;
             if (inside.Count < gm.toys.Length) return;
             if (gm.IsSolo){
                 if (Time.time - lastHintTime > 2.5f){

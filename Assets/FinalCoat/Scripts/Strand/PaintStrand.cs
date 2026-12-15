@@ -74,6 +74,7 @@ namespace FinalCoat{
         public float Distance => Vector2.Distance(toyA.transform.position, toyB.transform.position);
         void LateUpdate(){
             if (IsSnapped) return;
+            line.sortingOrder = 5 + Mathf.RoundToInt((toyA.DepthSortingOffset + toyB.DepthSortingOffset) * 0.5f);
             Vector2 a = toyA.transform.position;
             Vector2 b = toyB.transform.position;
             Stretch01 = Mathf.Clamp01(Vector2.Distance(a, b) / maxLength);

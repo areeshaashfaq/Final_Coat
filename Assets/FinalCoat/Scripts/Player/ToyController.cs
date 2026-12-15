@@ -26,12 +26,23 @@ namespace FinalCoat{
         [Header("Getting hit")]
         public float invulnerableTime = 1.2f;
         public float knockbackSpeed = 7f;
+        [Header("Depth layers")]
+        public float backgroundScale = 0.62f;
+        public float foregroundScale = 1.28f;
+        public Color backgroundTint = new Color(0.62f, 0.58f, 0.72f, 1f);
+        public int backgroundOrderOffset = -16;
+        public int foregroundOrderOffset = 20;
+        public float depthBlendSpeed = 10f;
         public Rigidbody2D Body { get; private set; }
         public bool IsGrounded { get; private set; }
         public bool IsHolding { get; private set; }
         public int Facing { get; private set; } = 1;
         public bool IsInvulnerable => Time.time < invulnerableUntil;
         public float SnapCharge => tugDown && !snapTriggered ? Mathf.Clamp01((Time.time - tugPressTime) / snapHoldDuration) : 0f;
+        public DepthLayer CurrentDepth { get; private set; } = DepthLayer.Midground;
+        public DepthLayer CommittedRoute { get; private set; } = DepthLayer.Midground;
+        public Color DepthTint { get; private set; } = Color.white;
+        public int DepthSortingOffset { get; private set; }
         BoxCollider2D box;
         float normalMass;
         float baseGravity;
@@ -47,10 +58,27 @@ namespace FinalCoat{
         public float animStretch;
         Animator animator;
         SpriteRenderer[] visualRenderers;
+        int[] baseSortingOrders;
+        Color[] baseRendererColors;
+        SpriteRenderer paintBodyRenderer;
+        float currentDepthScale = 1f;
+        readonly List<DepthZone> activeDepthZones = new List<DepthZone>(4);
         readonly List<Collider2D> overlapResults = new List<Collider2D>(8);
         ContactFilter2D solidOnly;
         void Awake(){
             animator = GameSettings.Animate(gameObject, "Anim/Toy");
+            var toyPaint = GetComponent<ToyPaint>();
+            if (toyPaint != null) paintBodyRenderer = toyPaint.body;
+            if (visual != null){
+                visualBaseScale = visual.localScale;
+                visualRenderers = visual.GetComponentsInChildren<SpriteRenderer>();
+                baseSortingOrders = new int[visualRenderers.Length];
+                baseRendererColors = new Color[visualRenderers.Length];
+                for (int i = 0; i < visualRenderers.Length; i++){
+                    baseSortingOrders[i] = visualRenderers[i].sortingOrder;
+                    baseRendererColors[i] = visualRenderers[i].color;
+                }
+            }
             if (useSavedColour) UseSavedColour();
             Body = GetComponent<Rigidbody2D>();
             box = GetComponent<BoxCollider2D>();
@@ -61,17 +89,20 @@ namespace FinalCoat{
             baseGravity = Body.gravityScale;
             box.sharedMaterial = new PhysicsMaterial2D("Toy (no friction)") { friction = 0f, bounciness = 0f };
             solidOnly = new ContactFilter2D { useTriggers = false };
-            if (visual != null){
-                visualBaseScale = visual.localScale;
-                visualRenderers = visual.GetComponentsInChildren<SpriteRenderer>();
-            }
         }
 
         public void UseSavedColour(){
             paintColor = GameSettings.GetColour(playerIndex);
             if (visual == null) return;
             var dot = visual.Find("Player Dot");
-            if (dot != null && dot.TryGetComponent(out SpriteRenderer dotRenderer)) dotRenderer.color = paintColor;
+            if (dot != null && dot.TryGetComponent(out SpriteRenderer dotRenderer)){
+                dotRenderer.color = paintColor;
+                if (visualRenderers != null && baseRendererColors != null){
+                    for (int i = 0; i < visualRenderers.Length; i++){
+                        if (visualRenderers[i] == dotRenderer) baseRendererColors[i] = paintColor;
+                    }
+                }
+            }
         }
 
         void Update(){
@@ -183,6 +214,66 @@ namespace FinalCoat{
             Body.position = position;
             Body.SetVelocity(Vector2.zero);
             invulnerableUntil = Time.time + invulnerableTime;
+            activeDepthZones.Clear();
+            SetCommittedRoute(DepthLayer.Midground);
+            OneWayBarrier.UnlockAllFor(this);
+        }
+
+        public void SetCommittedRoute(DepthLayer route){
+            // Once a player has crossed the split, only the merge/respawn may clear
+            // their choice. Crossing the other entrance can never switch routes.
+            if (CommittedRoute != DepthLayer.Midground && route != DepthLayer.Midground && route != CommittedRoute)
+                return;
+            CommittedRoute = route;
+            if (box != null){
+                for (int i = 0; i < RouteCollider.All.Count; i++){
+                    var rc = RouteCollider.All[i];
+                    if (rc == null || rc.colliders == null) continue;
+                    bool ignore = route != DepthLayer.Midground && rc.route != route;
+                    foreach (var c in rc.colliders)
+                        if (c != null) Physics2D.IgnoreCollision(box, c, ignore);
+                }
+            }
+            RefreshDepth();
+        }
+
+        public void EnterDepthZone(DepthZone zone){
+            if (zone == null || activeDepthZones.Contains(zone)) return;
+            activeDepthZones.Add(zone);
+            RefreshDepth();
+        }
+
+        public void ExitDepthZone(DepthZone zone){
+            if (zone == null) return;
+            if (activeDepthZones.Remove(zone)) RefreshDepth();
+        }
+
+        void RefreshDepth(){
+            DepthLayer next = CommittedRoute;
+            if (next == DepthLayer.Midground){
+                int bestPriority = int.MinValue;
+                for (int i = activeDepthZones.Count - 1; i >= 0; i--){
+                    var z = activeDepthZones[i];
+                    if (z == null || !z.isActiveAndEnabled){
+                        activeDepthZones.RemoveAt(i);
+                        continue;
+                    }
+                    if (z.priority >= bestPriority){
+                        bestPriority = z.priority;
+                        next = z.depth;
+                    }
+                }
+            }
+            if (next == CurrentDepth) return;
+            CurrentDepth = next;
+            DepthSortingOffset = next == DepthLayer.Background ? backgroundOrderOffset
+                : next == DepthLayer.Foreground ? foregroundOrderOffset : 0;
+            if (visualRenderers != null && baseSortingOrders != null){
+                for (int i = 0; i < visualRenderers.Length; i++){
+                    if (visualRenderers[i] != null)
+                        visualRenderers[i].sortingOrder = baseSortingOrders[i] + DepthSortingOffset;
+                }
+            }
         }
 
         void Play(string trigger){
@@ -191,15 +282,26 @@ namespace FinalCoat{
 
         void AnimateVisual(){
             if (visual == null) return;
+            float targetScale = CurrentDepth == DepthLayer.Background ? backgroundScale
+                : CurrentDepth == DepthLayer.Foreground ? foregroundScale : 1f;
+            Color targetTint = CurrentDepth == DepthLayer.Background ? backgroundTint : Color.white;
+            currentDepthScale = Mathf.Lerp(currentDepthScale, targetScale, Time.deltaTime * depthBlendSpeed);
+            DepthTint = Color.Lerp(DepthTint, targetTint, Time.deltaTime * depthBlendSpeed);
             squash = Mathf.MoveTowards(squash, 0f, Time.deltaTime * 1.5f);
             float s = IsHolding ? -0.15f : animator != null ? animStretch : squash;
             bool running = IsGrounded && Mathf.Abs(moveInput) > 0.01f;
             float wobble = running ? Mathf.Sin(Time.time * 18f) * 0.05f : Mathf.Sin(Time.time * 3f) * 0.02f;
-            visual.localScale = new Vector3(visualBaseScale.x * (1f - s) * Facing, visualBaseScale.y * (1f + s + wobble), 1f);
+            visual.localScale = new Vector3(visualBaseScale.x * currentDepthScale * (1f - s) * Facing, visualBaseScale.y * currentDepthScale * (1f + s + wobble), 1f);
             visual.localRotation = Quaternion.Euler(0f, 0f, IsGrounded ? 0f : -moveInput * 8f);
             if (visualRenderers != null){
                 bool show = !IsInvulnerable || Mathf.Repeat(Time.time, 0.34f) < 0.26f;
-                foreach (var r in visualRenderers) r.enabled = show;
+                for (int i = 0; i < visualRenderers.Length; i++){
+                    var r = visualRenderers[i];
+                    if (r == null) continue;
+                    r.enabled = show;
+                    if (r != paintBodyRenderer && baseRendererColors != null)
+                        r.color = baseRendererColors[i] * DepthTint;
+                }
             }
         }
 

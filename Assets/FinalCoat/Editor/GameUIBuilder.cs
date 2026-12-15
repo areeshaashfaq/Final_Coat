@@ -120,6 +120,20 @@ namespace FinalCoat.EditorTools{
                 Undo.RecordObject(toy, "Game UI");
                 toy.stateLabel = WorldLabel(toy.transform, "State Label", "", new Vector3(0f, 0.9f, 0f), 26);
             }
+            foreach (var boss in Object.FindObjectsByType<RoombaBoss>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                Undo.RecordObject(boss, "Game UI");
+                boss.stateLabel = WorldLabel(boss.transform, "State Label", "", new Vector3(0f, 1.6f, 0f), 26);
+            }
+            foreach (var gate in Object.FindObjectsByType<PuzzleGate>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                if (gate.platesRequired <= 1 && gate.latchSeconds <= 0f) continue;
+                Undo.RecordObject(gate, "Game UI");
+                gate.statusLabel = WorldLabel(gate.transform, "Gate Status", "", new Vector3(0f, 3.85f, 0f), 30, true);
+            }
+            foreach (var plate in Object.FindObjectsByType<PressurePlate>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                if (plate.gates == null || !plate.gates.Any(g => g != null && g.platesRequired > 1)) continue;
+                Undo.RecordObject(plate, "Game UI");
+                plate.hintLabel = WorldLabel(plate.transform, "Plate Hint", "", new Vector3(0f, 1.35f, 0f), 24, true);
+            }
             foreach (var hint in Object.FindObjectsByType<HintLabel>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
                 Undo.RecordObject(hint, "Game UI");
                 bool jump = hint.text.ToUpper().Contains("JUMP");
@@ -275,6 +289,15 @@ namespace FinalCoat.EditorTools{
             hud.noticeText.color = Cream;
             Inset(hud.noticeText.rectTransform, 24f, 4f);
             notice.gameObject.SetActive(false);
+            foreach (var gate in Object.FindObjectsByType<PuzzleGate>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                if (gate.platesRequired <= 1 && gate.latchSeconds <= 0f) continue;
+                BuildGateTimerHud(root, gate);
+                break;
+            }
+            foreach (var boss in Object.FindObjectsByType<RoombaBoss>(FindObjectsInactive.Include, FindObjectsSortMode.None)){
+                BuildBossHud(root, boss);
+                break;
+            }
             var overlay = Box(root, "Overlay", new Color(0.12f, 0.03f, 0.06f, 0.65f));
             Stretch(overlay.rectTransform);
             hud.overlay = overlay.gameObject;
@@ -364,6 +387,75 @@ namespace FinalCoat.EditorTools{
             hud.paintFillImages[i] = fill;
             hud.snapCharges[i] = charge.rectTransform;
             hud.badges[i] = badge;
+        }
+
+        static void BuildGateTimerHud(RectTransform root, PuzzleGate gate){
+            var panel = Box(root, "Gate Timer HUD", PlumPanel);
+            panel.sprite = rounded;
+            panel.type = Image.Type.Sliced;
+            Anchor(panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(780f, 82f));
+            var tracker = panel.gameObject.AddComponent<GateTimerHUD>();
+            tracker.gate = gate;
+            tracker.panel = panel.gameObject;
+            int pipCount = Mathf.Max(2, gate.platesRequired);
+            tracker.pips = new Image[pipCount];
+            var knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            for (int i = 0; i < pipCount; i++){
+                var pip = Box(panel.transform, "Pip " + (i + 1), new Color(0.75f, 0.28f, 0.28f));
+                pip.sprite = knob;
+                Place(pip.rectTransform, new Vector2(0f, 0.5f), new Vector2(36f + i * 36f, 10f), new Vector2(24f, 24f));
+                tracker.pips[i] = pip;
+            }
+            var label = Outlined(MakeText(panel.transform, "Label", "", 24, FontStyle.Normal, TextAnchor.MiddleLeft), Ink, 2f);
+            label.color = Cream;
+            Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(46f, 10f), new Vector2(640f, 34f));
+            tracker.label = label;
+            var track = Box(panel.transform, "Timer Track", new Color(0.14f, 0.04f, 0.07f));
+            track.sprite = rounded;
+            track.type = Image.Type.Sliced;
+            Place(track.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(736f, 14f));
+            var fill = Box(track.transform, "Timer Fill", new Color(0.35f, 0.88f, 0.45f));
+            fill.sprite = rounded;
+            fill.type = Image.Type.Sliced;
+            fill.rectTransform.anchorMin = Vector2.zero;
+            fill.rectTransform.anchorMax = Vector2.one;
+            fill.rectTransform.offsetMin = Vector2.zero;
+            fill.rectTransform.offsetMax = Vector2.zero;
+            tracker.timerFill = fill.rectTransform;
+            tracker.timerFillImage = fill;
+            panel.gameObject.SetActive(false);
+        }
+
+        static void BuildBossHud(RectTransform root, RoombaBoss boss){
+            var panel = Box(root, "Boss HUD", PlumPanel);
+            panel.sprite = rounded;
+            panel.type = Image.Type.Sliced;
+            Anchor(panel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(540f, 68f));
+            var title = Outlined(MakeText(panel.transform, "Title", "ROOMBA BOSS", 28, FontStyle.Normal, TextAnchor.MiddleLeft), Ink, 2f);
+            title.color = Gold;
+            Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(118f, 12f), new Vector2(200f, 32f));
+            var phase = Outlined(MakeText(panel.transform, "Phase", "CHASING", 22, FontStyle.Normal, TextAnchor.MiddleLeft), Ink, 2f);
+            phase.color = Cream;
+            Place(phase.rectTransform, new Vector2(0f, 0.5f), new Vector2(118f, -14f), new Vector2(200f, 26f));
+            int count = Mathf.Max(1, boss.maxHealth);
+            var pips = new Image[count];
+            for (int i = 0; i < count; i++){
+                var back = Box(panel.transform, "HP Back " + (i + 1), new Color(0.15f, 0.04f, 0.07f));
+                back.sprite = rounded;
+                back.type = Image.Type.Sliced;
+                Place(back.rectTransform, new Vector2(1f, 0.5f), new Vector2(-240f + i * 96f, 0f), new Vector2(86f, 28f));
+                var pip = Box(back.transform, "Fill", new Color(0.9f, 0.3f, 0.3f));
+                pip.sprite = rounded;
+                pip.type = Image.Type.Sliced;
+                Stretch(pip.rectTransform);
+                Inset(pip.rectTransform, 4f, 4f);
+                pips[i] = pip;
+            }
+            Undo.RecordObject(boss, "Game UI");
+            boss.bossHudRoot = panel.gameObject;
+            boss.healthPips = pips;
+            boss.phaseHudText = phase;
+            panel.gameObject.SetActive(false);
         }
 
         static void BuildStrandBadge(RectTransform root){
@@ -940,7 +1032,7 @@ namespace FinalCoat.EditorTools{
                 string text = (sign.text ?? "").ToLower();
                 float x = sign.transform.position.x;
                 sign.pointAt = null;
-                sign.critical = text.Contains("clog it") || text.Contains("both plates") || text.Contains("rejoin");
+                sign.critical = text.Contains("clog it") || text.Contains("both plates") || text.Contains("rejoin") || text.Contains("split up") || text.Contains("high route");
                 sign.showKeys = true;
                 if (text.Contains("jump")) sign.action = GameKey.Jump;
                 else if (text.Contains("hold on") || text.Contains("hold <b>s")) sign.action = GameKey.Hold;
@@ -1676,11 +1768,6 @@ namespace FinalCoat.EditorTools{
                 new Color(0.55f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.15f), new Color(0.35f, 0.85f, 0.3f), new Color(0.25f, 0.55f, 1f)
             };
         }
-
-        static readonly Color[] Rainbow = {
-            new Color(1f, 0.3f, 0.55f), new Color(1f, 0.8f, 0.1f), new Color(0.15f, 0.8f, 0.75f),
-            new Color(0.55f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.15f), new Color(0.35f, 0.85f, 0.3f), new Color(0.25f, 0.55f, 1f)
-        };
 
         static void RemovePrank(Transform panel){
             var old = panel.Find("Prank Button");

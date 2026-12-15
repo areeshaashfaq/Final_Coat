@@ -7,9 +7,11 @@ namespace FinalCoat{
         public Color blankColor = new Color(0.97f, 0.97f, 0.95f);
         public float fadeSpeed = 4f;
         Color targetColor;
+        Color currentPaintColor;
         void Awake(){
             if (toy == null) toy = GetComponentInParent<ToyController>();
             targetColor = blankColor;
+            currentPaintColor = blankColor;
             if (body != null) body.color = blankColor;
         }
 
@@ -24,8 +26,9 @@ namespace FinalCoat{
         }
 
         void Update(){
+            currentPaintColor = Color.Lerp(currentPaintColor, targetColor, Time.deltaTime * fadeSpeed);
             if (body != null)
-                body.color = Color.Lerp(body.color, targetColor, Time.deltaTime * fadeSpeed);
+                body.color = currentPaintColor * (toy != null ? toy.DepthTint : Color.white);
         }
     }
 }
