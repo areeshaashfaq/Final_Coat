@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -18,6 +19,8 @@ namespace FinalCoat{
         public int[] stageThresholds = { 0, 40, 100, 180 };
         int[] scores;
         Vector2 checkpoint;
+        readonly Dictionary<ToyController, Vector2> playerCheckpoints = new Dictionary<ToyController, Vector2>();
+        readonly Dictionary<ToyController, DepthLayer> playerCheckpointRoutes = new Dictionary<ToyController, DepthLayer>();
         float lastTeamFallTime = -10f;
         public bool IsPaused { get; private set; }
         public bool IsLevelComplete { get; private set; }
@@ -168,13 +171,25 @@ namespace FinalCoat{
 
         public void Respawn(ToyController toy){
             Vector2 offset = new Vector2(toy.playerIndex * 1.2f - 0.6f, 0.5f);
-            toy.Teleport(checkpoint + offset);
+            Vector2 spawn = playerCheckpoints.TryGetValue(toy, out var personalCheckpoint) ? personalCheckpoint : checkpoint;
+            toy.Teleport(spawn + offset);
+            if (playerCheckpointRoutes.TryGetValue(toy, out var route)) toy.SetCommittedRoute(route);
         }
 
         public void SetCheckpoint(Vector2 position){
             if ((position - checkpoint).sqrMagnitude < 0.01f) return;
             checkpoint = position;
+            playerCheckpoints.Clear();
+            playerCheckpointRoutes.Clear();
             GameEvents.RaiseNotice("Checkpoint reached");
+        }
+
+        public void SetCheckpoint(ToyController toy, Vector2 position, DepthLayer route){
+            if (toy == null) return;
+            if (playerCheckpoints.TryGetValue(toy, out var previous) && (position - previous).sqrMagnitude < 0.01f) return;
+            playerCheckpoints[toy] = position;
+            playerCheckpointRoutes[toy] = route;
+            GameEvents.RaiseNotice($"Player {toy.playerIndex + 1} reached a checkpoint");
         }
 
         public void CompleteLevel(){
