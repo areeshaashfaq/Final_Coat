@@ -13,12 +13,8 @@ namespace FinalCoat{
         public float blendSpeed = 0.25f;
         [Header("Gentle (start of the game)")]
         public float vignetteGentle = 0.3f;
-        public float bloomThresholdGentle = 0.72f;
-        public float bloomIntensityGentle = 0.7f;
         [Header("Strong (end of the game)")]
         public float vignetteStrong = 0.45f;
-        public float bloomThresholdStrong = 0.6f;
-        public float bloomIntensityStrong = 1.1f;
         Bloom bloom;
         Vignette vignette;
         float amount;

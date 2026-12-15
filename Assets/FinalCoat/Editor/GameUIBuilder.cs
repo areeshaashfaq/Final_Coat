@@ -1370,11 +1370,6 @@ namespace FinalCoat.EditorTools{
             };
         }
 
-        static readonly Color[] Rainbow = {
-            new Color(1f, 0.3f, 0.55f), new Color(1f, 0.8f, 0.1f), new Color(0.15f, 0.8f, 0.75f),
-            new Color(0.55f, 0.35f, 0.95f), new Color(1f, 0.5f, 0.15f), new Color(0.35f, 0.85f, 0.3f), new Color(0.25f, 0.55f, 1f)
-        };
-
         static void RemovePrank(Transform panel){
             var old = panel.Find("Prank Button");
             if (old != null) Undo.DestroyObjectImmediate(old.gameObject);

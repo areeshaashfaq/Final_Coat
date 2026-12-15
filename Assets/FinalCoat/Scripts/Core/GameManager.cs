@@ -51,7 +51,7 @@ namespace FinalCoat{
                 GameSettings.DropInNextScene = false;
                 bool fromWindow = GameSettings.FromWindow;
                 GameSettings.FromWindow = false;
-                DropToys(9f);
+                DropToys(windowDropHeight);
                 if (fromWindow && dropFade != null){
                     dropFade.colour = Color.black;
                     dropFade.hold = 0.05f;

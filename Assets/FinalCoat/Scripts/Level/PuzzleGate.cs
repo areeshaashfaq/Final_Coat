@@ -33,9 +33,12 @@ namespace FinalCoat{
         public float LatchRemaining => IsOpen ? Mathf.Max(0f, latchUntil - Time.time) : 0f;
         public bool IsPlateHeld(PressurePlate plate) => plate != null && holders.Contains(plate);
         readonly HashSet<PressurePlate> holders = new HashSet<PressurePlate>();
+        readonly List<Collider2D> blockedOverlaps = new List<Collider2D>(8);
+        ContactFilter2D blockedFilter;
         float lastHintTime = -10f;
         float latchUntil;
         void Awake(){
+            blockedFilter = new ContactFilter2D { useTriggers = Physics2D.queriesHitTriggers };
             if (solid == null) solid = GetComponent<BoxCollider2D>();
             if (sprite == null) sprite = GetComponent<SpriteRenderer>();
             Apply(false);
@@ -150,8 +153,9 @@ namespace FinalCoat{
         bool Blocked(){
             Vector2 size = Vector2.Scale(solid.size, transform.lossyScale) * 0.9f;
             Vector2 center = transform.TransformPoint(solid.offset);
-            var hits = Physics2D.OverlapBoxAll(center, size, 0f);
-            foreach (var c in hits){
+            blockedOverlaps.Clear();
+            Physics2D.OverlapBox(center, size, 0f, blockedFilter, blockedOverlaps);
+            foreach (var c in blockedOverlaps){
                 if (c.isTrigger) continue;
                 var body = c.attachedRigidbody;
                 if (body != null && body.bodyType == RigidbodyType2D.Dynamic) return true;

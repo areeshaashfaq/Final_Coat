@@ -43477,11 +43477,7 @@ MonoBehaviour:
   endX: 60
   blendSpeed: 0.25
   vignetteGentle: 0.3
-  bloomThresholdGentle: 0.72
-  bloomIntensityGentle: 0.7
   vignetteStrong: 0.45
-  bloomThresholdStrong: 0.6
-  bloomIntensityStrong: 1.1
 --- !u!114 &1748380697
 MonoBehaviour:
   m_ObjectHideFlags: 0
