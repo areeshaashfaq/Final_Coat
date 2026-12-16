@@ -27,7 +27,17 @@ namespace FinalCoat{
         bool loading;
         public Selectable First => masterSlider;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void ApplySaved() => AudioListener.volume = PlayerPrefs.GetFloat(MasterKey, 1f);
+        static void ApplySaved(){
+            AudioListener.volume = PlayerPrefs.GetFloat(MasterKey, 1f);
+            // The saved window mode has to be re-applied on launch or the toggle only
+            // lasts until the game is closed.
+            if (PlayerPrefs.HasKey(FullscreenKey)) ApplyFullscreen(PlayerPrefs.GetInt(FullscreenKey) == 1);
+        }
+
+        public static void ApplyFullscreen(bool on){
+            Screen.fullScreenMode = on ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            Screen.fullScreen = on;
+        }
         void Awake(){
             if (masterSlider != null) masterSlider.onValueChanged.AddListener(v => Save(MasterKey, v));
             if (musicSlider != null) musicSlider.onValueChanged.AddListener(v => Save(MusicKey, v));
@@ -46,7 +56,7 @@ namespace FinalCoat{
             if (masterSlider != null) masterSlider.value = PlayerPrefs.GetFloat(MasterKey, 1f);
             if (musicSlider != null) musicSlider.value = Music;
             if (sfxSlider != null) sfxSlider.value = Sfx;
-            if (fullscreenToggle != null) fullscreenToggle.isOn = Screen.fullScreen;
+            if (fullscreenToggle != null) fullscreenToggle.isOn = PlayerPrefs.HasKey(FullscreenKey) ? PlayerPrefs.GetInt(FullscreenKey) == 1 : Screen.fullScreen;
             if (helpToggle != null) helpToggle.isOn = hud != null ? hud.showControls : PlayerPrefs.GetInt(HelpKey, 0) == 1;
             loading = false;
         }
@@ -59,8 +69,9 @@ namespace FinalCoat{
 
         void SetFullscreen(bool on){
             if (loading) return;
-            Screen.fullScreen = on;
+            ApplyFullscreen(on);
             PlayerPrefs.SetInt(FullscreenKey, on ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         void SetHelp(bool on){

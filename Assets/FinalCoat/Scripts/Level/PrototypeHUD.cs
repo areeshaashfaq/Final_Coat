@@ -8,6 +8,7 @@ namespace FinalCoat{
         public float noticeDuration = 3f;
         public string completeTitle = "LEVEL COMPLETE";
         public string completeMessage = "";
+        public bool showWinner;
         public string joinedText = "Joined by the paint strand";
         public string snappedText = "STRAND SNAPPED: everyone is solo (bigger rewards, bigger losses)";
         public Color joinedColour = new Color(0f, 0f, 0f, 0.55f);
@@ -108,7 +109,8 @@ namespace FinalCoat{
                 overlayBody.text = "";
             }
             else if (state == 2){
-                overlayTitle.text = completeTitle;
+                int champ = gm.LeaderIndex();
+                overlayTitle.text = showWinner && champ >= 0 ? $"PLAYER {champ + 1} WINS!" : completeTitle;
                 overlayBody.text = string.IsNullOrEmpty(completeMessage) ? Result(gm) + "\nPress R to play again" : completeMessage;
             }
         }

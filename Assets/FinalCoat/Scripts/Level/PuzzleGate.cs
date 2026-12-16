@@ -15,6 +15,9 @@ namespace FinalCoat{
         public int platesRequired = 1;
         public float latchSeconds;
         public string closedHint = "The gate is shut. Stand on a pressure plate to open it";
+        // Held open while one toy is through and the other is not, so nobody gets shut out.
+        // It closes again the moment both are inside.
+        public bool stayOpenOnceCrossed = true;
         [Header("Indicators (optional)")]
         public PressurePlate[] linkedPlates;
         public SpriteRenderer[] plateLights;
@@ -60,6 +63,21 @@ namespace FinalCoat{
             if (want) latchUntil = Time.time + latchSeconds;
             else if (IsOpen && Time.time < latchUntil) want = true;
             if (!want && IsOpen && Blocked()) want = true;
+            if (stayOpenOnceCrossed){
+                var gm = GameManager.Instance;
+                int inside = 0, total = 0;
+                if (gm != null && gm.toys != null){
+                    foreach (var toy in gm.toys){
+                        if (toy == null) continue;
+                        total++;
+                        if (toy.transform.position.x > transform.position.x + 1.2f) inside++;
+                    }
+                }
+                if (total > 0){
+                    if (inside > 0 && inside < total) want = true;
+                    else if (inside == total) want = false;
+                }
+            }
             if (want != IsOpen) Apply(want);
             UpdateIndicators();
         }

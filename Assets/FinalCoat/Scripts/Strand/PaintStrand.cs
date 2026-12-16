@@ -154,9 +154,9 @@ namespace FinalCoat{
             return ps;
         }
 
-        public bool TrySnap(ToyController by){
+        public bool TrySnap(ToyController by, bool force = false){
             if (IsSnapped) return false;
-            if (Time.time < noSnapUntil){
+            if (!force && Time.time < noSnapUntil){
                 GameEvents.RaiseNotice($"The strand is still drying. Wait {Mathf.CeilToInt(noSnapUntil - Time.time)}s");
                 return false;
             }

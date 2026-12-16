@@ -7,7 +7,7 @@ namespace FinalCoat{
     [RequireComponent(typeof(Collider2D))]
     public class WindowFall : MonoBehaviour{
         public string nextSceneName = "Level3";
-        public float fallDuration = 0.75f;
+        public float fallDuration = 1.15f;
         public float fadeDuration = 0.6f;
         public float blackDuration = 0.2f;
         public Image fadeImage;
@@ -53,7 +53,8 @@ namespace FinalCoat{
             foreach (var zone in FindObjectsByType<KillZone>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 zone.gameObject.SetActive(false);
             var follow = FindFirstObjectByType<CameraFollow>();
-            if (follow != null) follow.Hold(5f);
+            // Zoom in and track them on the way down instead of freezing the shot.
+            if (follow != null) follow.FocusFall();
             if (titleLabel != null) titleLabel.gameObject.SetActive(false);
             if (fadeImage != null){
                 fadeImage.color = new Color(0f, 0f, 0f, 0f);

@@ -38,6 +38,14 @@ namespace FinalCoat.EditorTools{
         static readonly Color BlockColor = new Color(0.72f, 0.44f, 0.96f);
         static readonly Color RoombaBody = new Color(0.24f, 0.24f, 0.29f);
         static readonly Color RoombaTop = new Color(0.42f, 0.43f, 0.5f);
+        static readonly Color Carpet = new Color(0.72f, 0.21f, 0.22f);
+        static readonly Color CarpetPile = new Color(0.84f, 0.3f, 0.29f);
+        static readonly Color CarpetTrim = new Color(0.93f, 0.82f, 0.62f);
+        static readonly Color RoomFloorEdge = new Color(0.5f, 0.35f, 0.25f);
+        static readonly Color FarHaze = new Color(0.74f, 0.58f, 0.64f);
+        static readonly Color CarpetLow = new Color(0.55f, 0.15f, 0.17f);
+        static readonly Color CarpetEdge = new Color(0.88f, 0.34f, 0.33f);
+        static readonly Color RoomFloor = new Color(0.3f, 0.09f, 0.11f);
         static Transform furniture;
 
         [MenuItem("Final Coat/Build Level 3 Scene")]
@@ -79,6 +87,7 @@ namespace FinalCoat.EditorTools{
             gm.startPoint = start;
             var hud = managers.AddComponent<PrototypeHUD>();
             hud.completeTitle = "Final Coat";
+            hud.showWinner = true;
             managers.AddComponent<TutorialGuide>();
             managers.AddComponent<LevelAnalytics>();
             var fade = managers.AddComponent<ScreenFade>();
@@ -89,6 +98,11 @@ namespace FinalCoat.EditorTools{
             follow.maxSize = 10f;
             follow.useLeftLimit = true;
             follow.leftLimit = -9f;
+            follow.useZone = true;
+            follow.zoneMinX = 58f;
+            follow.zoneMaxX = 96f;
+            follow.zoneFade = 6f;
+            follow.zoneExtraSize = -2.4f;
             follow.GetComponent<Camera>().orthographicSize = 7.5f;
             Level1.UsePaintbrushes();
             GameUIBuilder.Apply();
@@ -109,14 +123,14 @@ namespace FinalCoat.EditorTools{
         //   Arena    x 60..92   refined roomba boss (pushes block!), exit locked until defeated
         // ------------------------------------------------------------------
         static void BuildLevel(Transform level){
-            AddWallpaper(level, new Vector2(43f, 1f), new Vector2(106f, 28f));
+            AddWallpaper(level, new Vector2(41f, 3f), new Vector2(126f, 34f));
             AddRoomDecor(level);
 
             // Warm-up
             // End the starting tabletop before the split. The open section from x=23
             // to the high entry ledge is the drop entrance into the lower straight.
             var floorW = PrototypeSceneBuilder.Box("Floor Start", new Vector2(7.5f, -1f), new Vector2(31f, 2f), Floor, level);
-            SkinTable(floorW, 0, Color.white);
+            CarpetSlab(floorW, level, 0, Carpet, true);
             PrototypeSceneBuilder.Box("Left Wall", new Vector2(-8.5f, 6f), new Vector2(1f, 20f), Floor, level, 0, true).GetComponent<SpriteRenderer>().enabled = false;
             Ledge(level, "Ledge A", 10f, 2.2f, 4f, 0, Color.white);
             Ledge(level, "Ledge B", 15.5f, 4f, 3f, 0, Color.white);
@@ -144,11 +158,11 @@ namespace FinalCoat.EditorTools{
 
             // Low route (foreground, with a jumpable pit gap so players can never softlock if both go low)
             var floorLowA = PrototypeSceneBuilder.Box("Floor Low Route A", new Vector2(29.25f, LowTop - 1f), new Vector2(11.5f, 2f), Basement, level, 14);
-            SkinLowRouteFloor(floorLowA, "Low A");
+            CarpetSlab(floorLowA, level, 14, CarpetLow, true);
             TagRoute(floorLowA, DepthLayer.Foreground);
 
             var floorLowB = PrototypeSceneBuilder.Box("Floor Low Route B", new Vector2(46.6f, LowTop - 1f), new Vector2(18.8f, 2f), Basement, level, 14);
-            SkinLowRouteFloor(floorLowB, "Low B");
+            CarpetSlab(floorLowB, level, 14, CarpetLow, true);
             TagRoute(floorLowB, DepthLayer.Foreground);
 
             var s1 = Pillar(level, "Stair 1", 50.1f, 2.2f, -3.15f, 14);
@@ -166,7 +180,6 @@ namespace FinalCoat.EditorTools{
             TagRoute(MakeSwing(level, "Swing 1", 30.5f, 0f), DepthLayer.Background);
             TagRoute(MakeSwing(level, "Swing 2", 36.5f, Mathf.PI), DepthLayer.Background);
             TagRoute(MakeSwing(level, "Swing 3", 42.5f, 0f), DepthLayer.Background);
-            AddSwingCoatRack(level);
             var skyLedge = Ledge(level, "Sky Ledge", 39.5f, 5.9f, 2f, -12, BgTint);
             var highEnd = Ledge(level, "High Route End", 49f, HighRouteTop, 6f, -12, BgTint);
             TagRoute(skyLedge, DepthLayer.Background);
@@ -174,7 +187,7 @@ namespace FinalCoat.EditorTools{
 
             // Merge floor and arena floor
             var floorM = PrototypeSceneBuilder.Box("Floor Arena", new Vector2(73.8f, -1f), new Vector2(36.4f, 2f), Floor, level);
-            SkinTable(floorM, 0, Color.white);
+            CarpetSlab(floorM, level, 0, Carpet, true);
             PrototypeSceneBuilder.Box("Right Wall", new Vector2(92.5f, 6f), new Vector2(1f, 20f), Floor, level);
 
             // The two-plate simultaneous gate + visual wires + timer bar
@@ -222,6 +235,18 @@ namespace FinalCoat.EditorTools{
             var block = MakeClogBlock(props, new Vector2(73f, 0.65f));
             MakeSpawnPad(level, new Vector2(73f, 0.06f));
             MakeRoomba(enemies, new Vector2(82f, 0.52f), block, exit);
+            // Sloped moulding in both corners: the block always slides back into reach
+            // instead of jamming against an end wall.
+            CornerWedge(level, "Arena Wedge L", 57.5f, 1f);
+            CornerWedge(level, "Arena Wedge R", 90.2f, -1f);
+        }
+
+        // Invisible low slope in an arena corner so the clog block always slides back
+        // into reach instead of jamming against an end wall. Nothing is drawn.
+        static void CornerWedge(Transform level, string name, float footX, float dir){
+            var box = PrototypeSceneBuilder.Box(name, new Vector2(footX + dir * 1.6f, 0.2f), new Vector2(4.5f, 0.4f), Shelf, level, 1);
+            box.transform.rotation = Quaternion.Euler(0f, 0f, dir * 18f);
+            box.GetComponent<SpriteRenderer>().enabled = false;
         }
 
         static void BuildEnemies(Transform parent){
@@ -280,7 +305,7 @@ namespace FinalCoat.EditorTools{
             Sign(parent, 22.5f, "Paths split! Hold the strand button to <b>SNAP</b> and split up.\n<b>Back route:</b> jump across the high swings. <b>Front route:</b> drop through the floor opening and follow the lower straight. No turning back!");
             Sign(parent, 44f, "Press <b>BOTH plates at the same time</b> — one on each route!\nAn <b>8-second timer</b> starts once pressed, so <b>rush through</b>!");
             Sign(parent, 56f, "Tap the strand button next to your partner to <b>rejoin</b>. The exit only opens for joined toys.");
-            Sign(parent, 61f, "A giant <b>ROOMBA</b>! Hold <b>S</b> / <b>Down</b> when it sucks.\nFeed the <b>purple Clog Block</b> into its mouth while it sucks — <b>clog it 3 times</b>!");
+            Sign(parent, 61f, "A giant <b>ROOMBA</b>! Hold <b>S</b> / <b>Down</b> when it sucks.\nFeed the <b>purple Clog Block</b> into its mouth, <b>clog it 3 times</b>!");
         }
 
         static void Sign(Transform parent, float x, string text){
@@ -355,17 +380,6 @@ namespace FinalCoat.EditorTools{
                 PrototypeSceneBuilder.Shape("Route Split Marker", PrototypeSceneBuilder.square, level, new Vector2(x, -0.72f), new Vector2(0.12f, 0.9f), new Color(0.92f, 0.72f, 0.26f, 0.9f), 5);
             }
 
-            // Tall midground columns that visibly pass IN FRONT OF the background swings/player and BEHIND the foreground route/player
-            var postArt = Art("table_leg_bead");
-            if (postArt != null){
-                float colH = 12.2f;
-                foreach (float cx in new[] { 32.8f, 38.2f, 43.6f, 49.0f }){
-                    var col = Place("Midground Column", postArt, new Vector2(cx, 1.9f), 2);
-                    col.drawMode = SpriteDrawMode.Tiled;
-                    col.size = new Vector2(postArt.bounds.size.x * 1.15f, colH);
-                    col.color = new Color(0.84f, 0.78f, 0.74f);
-                }
-            }
         }
 
         static void MakeSplitSignpost(Transform level, string name, Vector2 pos, string text){
@@ -386,27 +400,12 @@ namespace FinalCoat.EditorTools{
             foreach (var c in root.GetComponentsInChildren<Canvas>(true)) c.sortingOrder = order;
         }
 
+        // Furniture is drawn at the size it would really be next to two toys this small,
+        // then hazed toward the wall and parked behind everything so it reads as far away
+        // rather than as something in the level. It also keeps the first screen from being bare.
+        // No background furniture. Anything drawn back here fought with the wallpaper
+        // and read as part of the level instead of as depth.
         static void AddRoomDecor(Transform level){
-            var win = AssetDatabase.LoadAssetAtPath<Sprite>(WindowPath);
-            if (win != null){
-                PlaceProp("Start Window", win, new Vector2(-4.5f, 4.5f), new Vector2(4.2f, 2.8f), -16, Color.white);
-                PlaceProp("Swings Window", win, new Vector2(36.5f, 5.2f), new Vector2(4.6f, 3.0f), -18, BgTint);
-                PlaceProp("Arena Window", win, new Vector2(74.5f, 4.8f), new Vector2(5.0f, 3.3f), -16, Color.white);
-            }
-            var shelfWalnut = Art("bookshelf_walnut");
-            if (shelfWalnut != null){
-                PlaceProp("Warmup Bookshelf", shelfWalnut, new Vector2(2f, 3.2f), Vector2.one * 1.15f, -15, new Color(1f, 1f, 1f, 0.85f));
-                PlaceProp("High Route Bookshelf", shelfWalnut, new Vector2(49f, 5.0f), Vector2.one * 0.9f, -17, new Color(BgTint.r, BgTint.g, BgTint.b, 0.78f));
-            }
-            var dresserTall = Art("dresser_tall");
-            if (dresserTall != null)
-                PlaceProp("Warmup Dresser", dresserTall, new Vector2(18f, 2.45f), Vector2.one * 1.1f, -15, new Color(1f, 1f, 1f, 0.9f));
-            var bookshelf = Art("bookshelf");
-            if (bookshelf != null)
-                PlaceProp("Arena Bookshelf", bookshelf, new Vector2(65f, 3.2f), Vector2.one * 1.15f, -15, new Color(1f, 1f, 1f, 0.88f));
-            var dresserWide = Art("dresser_wide");
-            if (dresserWide != null)
-                PlaceProp("Arena Dresser", dresserWide, new Vector2(85.2f, 1.9f), Vector2.one * 1.1f, -15, new Color(1f, 1f, 1f, 0.9f));
         }
 
         static void PlaceProp(string name, Sprite sprite, Vector2 pos, Vector2 scale, int order, Color tint){
@@ -476,42 +475,25 @@ namespace FinalCoat.EditorTools{
             return box;
         }
 
-        static void SkinLowRouteFloor(GameObject box, string label){
-            var top = Art("tabletop");
-            var leg = Art("table_leg");
+        // Exactly the tutorial's floor base (hidden slab + room fill + lit edge),
+        // with a carpet laid on top of it.
+        static void CarpetSlab(GameObject box, Transform level, int order, Color carpet, bool fillBelow){
             Vector2 center = box.transform.position;
             Vector2 size = box.transform.localScale;
-            if (top != null){
-                var sr = Place(label + " Tabletop", top, center, 15);
-                sr.drawMode = SpriteDrawMode.Tiled;
-                sr.size = size;
-                sr.color = new Color(0.88f, 0.78f, 0.68f);
-                box.GetComponent<SpriteRenderer>().enabled = false;
-            }
-            if (leg != null){
-                float legH = leg.bounds.size.y;
-                float inset = Mathf.Min(1f, size.x * 0.15f);
-                Place(label + " Leg L", leg, new Vector2(center.x - size.x * 0.5f + inset, center.y - size.y * 0.5f - legH * 0.5f), 14).color = new Color(0.76f, 0.66f, 0.58f);
-                Place(label + " Leg R", leg, new Vector2(center.x + size.x * 0.5f - inset, center.y - size.y * 0.5f - legH * 0.5f), 14).color = new Color(0.76f, 0.66f, 0.58f);
-            }
-        }
-
-        static void SkinTable(GameObject box, int order, Color tint){
-            var top = Art("tabletop");
-            var leg = Art("table_leg");
-            if (top == null || leg == null) return;
-            Vector2 center = box.transform.position;
-            Vector2 size = box.transform.localScale;
-            var sr = Place(box.name + " Tabletop", top, center, order);
-            sr.drawMode = SpriteDrawMode.Tiled;
-            sr.size = size;
-            sr.color = tint;
-            float legWidth = leg.bounds.size.x;
-            float legHeight = leg.bounds.size.y;
-            float inset = Mathf.Min(1f, size.x * 0.1f);
-            Place(box.name + " Leg L", leg, new Vector2(center.x - size.x * 0.5f + inset + legWidth * 0.5f, center.y - size.y * 0.5f - legHeight * 0.5f), order - 1).color = tint;
-            Place(box.name + " Leg R", leg, new Vector2(center.x + size.x * 0.5f - inset - legWidth * 0.5f, center.y - size.y * 0.5f - legHeight * 0.5f), order - 1).color = tint;
             box.GetComponent<SpriteRenderer>().enabled = false;
+            float top = center.y + size.y * 0.5f;
+            float left = center.x - size.x * 0.5f;
+            float right = center.x + size.x * 0.5f;
+            // Run the artwork well past the left end so the first screen is never blank.
+            float visualLeft = left < 0f ? left - 14f : left;
+            float width = right - visualLeft;
+            float cx = visualLeft + width * 0.5f;
+            if (fillBelow)
+                PrototypeSceneBuilder.Box(box.name + " Ground", new Vector2(cx, top - 12f), new Vector2(width, 24f), RoomFloor, level, order - 3, false);
+            PrototypeSceneBuilder.Box(box.name + " Carpet", new Vector2(cx, top - 0.5f), new Vector2(width, 1f), carpet, level, order - 2, false);
+            PrototypeSceneBuilder.Box(box.name + " Carpet Trim", new Vector2(cx, top - 0.86f), new Vector2(width, 0.16f), CarpetTrim, level, order - 1, false);
+            PrototypeSceneBuilder.Box(box.name + " Carpet Pile", new Vector2(cx, top - 0.14f), new Vector2(width, 0.28f), CarpetPile, level, order - 1, false);
+            PrototypeSceneBuilder.Box(box.name + " Edge", new Vector2(cx, top - 0.04f), new Vector2(width, 0.1f), RoomFloorEdge, level, order, false);
         }
 
         static void AddWallpaper(Transform level, Vector2 center, Vector2 size){
@@ -705,6 +687,7 @@ namespace FinalCoat.EditorTools{
             exit.door = door;
             exit.lockOverlay = lockBar;
             exit.bossLocked = true;
+            exit.dropLoser = false;
             return exit;
         }
 

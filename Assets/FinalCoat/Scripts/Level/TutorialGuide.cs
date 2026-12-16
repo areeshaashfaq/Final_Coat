@@ -5,6 +5,8 @@ using UnityEngine.UI;
 namespace FinalCoat{
     public class TutorialGuide : MonoBehaviour{
         public float fadeSpeed = 4f;
+        // How long a hint stays on screen before it fades itself out. 0 keeps it up.
+        public float holdSeconds = 4f;
         public CanvasGroup group;
         public Text title;
         public Text label;
@@ -20,6 +22,8 @@ namespace FinalCoat{
         float alpha;
         int labelled = -1;
         float popTime = -10f;
+        int timedFrom = -2;
+        float shownAt;
         Vector3 baseScale = Vector3.one;
         void Start(){
             signs = FindObjectsByType<TutorialSign>(FindObjectsSortMode.None).Where(s => !onlyCritical || s.critical).OrderBy(s => s.transform.position.x).ToArray();
@@ -38,7 +42,12 @@ namespace FinalCoat{
                     break;
                 }
             }
-            bool hidden = current < 0 || gm.InMenu || gm.IsPaused || gm.IsLevelComplete || gm.InTransition;
+            if (current != timedFrom){
+                timedFrom = current;
+                shownAt = Time.unscaledTime;
+            }
+            bool expired = holdSeconds > 0f && Time.unscaledTime - shownAt > holdSeconds;
+            bool hidden = current < 0 || expired || gm.InMenu || gm.IsPaused || gm.IsLevelComplete || gm.InTransition;
             if (showing != current || hidden){
                 alpha = Mathf.MoveTowards(alpha, 0f, Time.unscaledDeltaTime * fadeSpeed);
                 if (alpha <= 0f && !hidden) showing = current;

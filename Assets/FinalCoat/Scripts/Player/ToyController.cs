@@ -27,8 +27,8 @@ namespace FinalCoat{
         public float invulnerableTime = 1.2f;
         public float knockbackSpeed = 7f;
         [Header("Depth layers")]
-        public float backgroundScale = 0.62f;
-        public float foregroundScale = 1.28f;
+        public float backgroundScale = 0.82f;
+        public float foregroundScale = 1.18f;
         public Color backgroundTint = new Color(0.62f, 0.58f, 0.72f, 1f);
         public int backgroundOrderOffset = -16;
         public int foregroundOrderOffset = 20;
