@@ -6,6 +6,45 @@ namespace FinalCoat{
         public static bool DropInNextScene;
         public static bool FromWindow;
         public static bool SkipMenu;
+
+        // ---- Audio ----------------------------------------------------------
+        // One looping music source that survives scene loads, plus a shared 2D
+        // source for one-shots like the jump. Both follow the Settings sliders.
+        static AudioSource music;
+        static AudioSource sfx;
+        static AudioClip jumpClip;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void StartAudio(){
+            if (music != null) return;
+            var go = new GameObject("Final Coat Audio");
+            Object.DontDestroyOnLoad(go);
+            music = go.AddComponent<AudioSource>();
+            music.clip = Resources.Load<AudioClip>("Audio/music");
+            music.loop = true;
+            music.playOnAwake = false;
+            music.spatialBlend = 0f;
+            music.volume = SettingsMenu.Music;
+            if (music.clip != null) music.Play();
+            sfx = go.AddComponent<AudioSource>();
+            sfx.playOnAwake = false;
+            sfx.spatialBlend = 0f;
+            jumpClip = Resources.Load<AudioClip>("Audio/jump");
+            go.AddComponent<AudioVolumeWatcher>();
+        }
+
+        public static void PlayJump(){
+            if (sfx == null || jumpClip == null) return;
+            sfx.pitch = Random.Range(0.94f, 1.06f);
+            sfx.PlayOneShot(jumpClip, SettingsMenu.Sfx);
+        }
+
+        // Keeps the music in step with the Music slider while the game runs.
+        class AudioVolumeWatcher : MonoBehaviour{
+            void Update(){
+                if (music != null) music.volume = SettingsMenu.Music;
+            }
+        }
         public static Animator Animate(GameObject go, string controller){
             var animator = go.GetComponent<Animator>();
             if (animator != null) return animator;

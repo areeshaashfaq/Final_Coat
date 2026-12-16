@@ -170,6 +170,7 @@ namespace FinalCoat{
                 v.y = jumpVelocity;
                 squash = 0.25f;
                 Play("Jump");
+                GameSettings.PlayJump();
             }
             jumpPressed = false;
             Body.gravityScale = v.y < 0f ? baseGravity * fallGravityMultiplier : baseGravity;
